@@ -1,0 +1,546 @@
+/* style.css: mobile-first.
+   Base rules describe the phone layout. The single @media (min-width: 900px) block
+   at the end switches to the desktop split layout. Do not add other breakpoints
+   unless the UI spec says so. */
+
+/* ---------- 1. Tokens ---------- */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --ink: #15201b;
+  --muted: #56655d;
+  --line: #dbe3de;
+  --line-strong: #b8c6be;
+  --accent: #1d6b45;        /* recycling green: primary actions, "open" */
+  --accent-ink: #ffffff;
+  --accent-soft: #e2f1e9;
+  --closed: #8b3a2b;
+  --closed-soft: #f8e7e3;
+  --link: #1d5fa8;
+  --focus: #1f5fbf;
+  --hover: #eef2f0;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --radius: 8px;
+  --tap: 44px;              /* minimum touch target */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --gutter: var(--space-3); /* side padding of header and list; wider on desktop */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1512;
+    --surface: #161e1a;
+    --ink: #e4ebe7;
+    --muted: #9aaba2;
+    --line: #26332c;
+    --line-strong: #3a4a42;
+    --accent: #5cc08c;
+    --accent-ink: #0f1512;
+    --accent-soft: #1d3327;
+    --closed: #f0a393;
+    --closed-soft: #3a211c;
+    --link: #8ab8f0;
+    --focus: #8ab8f0;
+    --hover: #1f2a24;
+  }
+}
+
+/* ---------- 2. Base ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* The one allowed !important: the `hidden` attribute must beat any component `display`. */
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--link);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- 3. App shell ---------- */
+/* Phone: one column. The header stays at the top, the list (or the map) fills the rest. */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh; /* dvh follows the mobile browser toolbar; vh is the fallback */
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.map-pane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+/* Phone view switching (Lista / Mapa). Desktop overrides this below. */
+.app[data-view="list"] .map-pane {
+  display: none;
+}
+
+.app[data-view="map"] .sidebar {
+  flex: none;
+}
+
+.app[data-view="map"] .results {
+  display: none;
+}
+
+/* ---------- 4. Header ---------- */
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* lets children shrink below their content width */
+  gap: var(--space-2);
+  padding: var(--space-3) var(--gutter);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar__title {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.search,
+.toolbar,
+.place__row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.search .btn {
+  padding: 0 var(--space-3); /* a bit tighter so the search field keeps its width on 360px phones */
+}
+
+.search .input,
+.place__row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.input {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem; /* 16px or more: stops iOS from zooming in on focus */
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.btn--link {
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.filters-toggle[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+
+.filters-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.3em;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.view-toggle {
+  display: inline-flex;
+  margin-left: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.view-toggle button {
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.view-toggle button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.filters-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* minmax(0, …): long option text must not widen the page */
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.field .input {
+  width: 100%;
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+
+.place {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.location {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.status {
+  min-height: 1.3em;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* ---------- 5. Results ---------- */
+.section-title {
+  padding: var(--space-3) var(--gutter);
+  font-size: 1rem;
+}
+
+.group {
+  border-bottom: 1px solid var(--line);
+}
+
+.group__summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3rem;
+  padding: 0 var(--gutter);
+  background: var(--bg);
+  list-style: none;
+  cursor: pointer;
+}
+
+.group__summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Chevron: points right when closed, down when open. */
+.group__summary::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.group[open] > .group__summary::before {
+  transform: rotate(45deg);
+}
+
+.group__title {
+  flex: 1;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.group__count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.station-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.station {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--gutter);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.station__name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.station__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.station__distance {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.badge--open {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge--closed {
+  background: var(--closed-soft);
+  color: var(--closed);
+}
+
+.station__address,
+.station__hours-missing {
+  color: var(--muted);
+}
+
+.station__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.station__hours summary {
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.hours-table {
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.hours-table th,
+.hours-table td {
+  padding: 0.125rem var(--space-4) 0.125rem 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.hours-table .is-today th,
+.hours-table .is-today td {
+  font-weight: 700;
+}
+
+.empty {
+  padding: var(--space-6) var(--gutter);
+  color: var(--muted);
+}
+
+.footer {
+  padding: var(--space-4) var(--gutter);
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* ---------- 6. Map ---------- */
+/* Leaflet's CSS is loaded later and would win at equal specificity, hence .map.leaflet-container. */
+.map.leaflet-container {
+  font: inherit;
+  background: var(--bg);
+}
+
+.popup {
+  display: grid;
+  gap: var(--space-1);
+  font-size: 0.9375rem;
+}
+
+/* ---------- 7. Hover (only on devices that really hover) ---------- */
+@media (hover: hover) {
+  .btn:hover,
+  .view-toggle button:hover,
+  .group__summary:hover {
+    background: var(--hover);
+  }
+
+  .btn--primary:hover,
+  .view-toggle button[aria-pressed="true"]:hover {
+    background: var(--accent);
+    filter: brightness(1.1);
+  }
+
+  .btn--link:hover {
+    background: none;
+  }
+}
+
+/* ---------- 8. Desktop ---------- */
+@media (min-width: 900px) {
+  :root {
+    --gutter: var(--space-4);
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: minmax(360px, 440px) 1fr;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    border-right: 1px solid var(--line);
+  }
+
+  /* Both panes are always visible on desktop, whatever data-view says. */
+  .app[data-view] .map-pane,
+  .app[data-view] .results {
+    display: block;
+  }
+
+  .view-toggle {
+    display: none;
+  }
+
+  .topbar__title {
+    font-size: 1.25rem;
+  }
+}
