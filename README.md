@@ -58,11 +58,35 @@ Both must pass before committing.
 - `src`: source code (`bdo`, `www`, `manual`).
 - `null` always means unknown; the UI shows "brak danych". Never invent data.
 
-The full data is produced by a separate Python pipeline (geocoding, voivodeship
-assignment, validation). Until that pipeline is in place, `data/stations.json`
-contains the sample records from the starter for development only. To add real
-records, edit `data/stations.json` following the contract above, keep `null` for
-unknown fields, and update `updated`.
+## Build data from BDO register exports
+
+Drop the raw JSON exports into `data/source/` (each is a paginated BDO API
+response with an `items` array, or a bare array) and run:
+
+```bash
+python3 scripts/build_data.py
+```
+
+The script:
+
+1. Parses each `address_html` into street/postcode/city/voivodeship.
+2. Maps the voivodeship text onto the canonical 16-name list.
+3. Geocodes each unique address via Nominatim (1 request/s, per its usage
+   policy) and caches every result in `data/geocode_cache.json` (committed,
+   so re-runs are offline).
+4. Dedupes by name + address, validates, and writes `data/stations.json` plus
+   `data/report.md` (geocoding failures, low-precision hits, invalid postcodes).
+
+Options:
+
+```bash
+python3 scripts/build_data.py --no-geocode   # offline: use the cache only
+python3 scripts/build_data.py --user-agent "app/0.1 (you@example.com)"  # required by Nominatim
+```
+
+Per-record fields `phone`, `hours` (7 strings, Monday..Sunday) and `src` are
+optional in the source JSON and pass through when present; otherwise they are
+`null` / `"bdo"`.
 
 ## Deploy
 
