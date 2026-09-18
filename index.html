@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stacje demontażu pojazdów – mapa i lista</title>
+  <meta name="description" content="Autoryzowane stacje demontażu pojazdów w Polsce: wyszukiwarka, godziny otwarcia, telefony i najbliższe stacje na mapie.">
+  <meta name="theme-color" content="#1d6b45">
+  <link rel="icon" href="data:,"><!-- no favicon request; replace with a real icon file if you add one -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preload" href="data/stations.json" as="fetch" crossorigin>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div class="app" data-view="list">
+    <div class="sidebar">
+      <header class="topbar">
+        <h1 class="topbar__title">Stacje demontażu pojazdów</h1>
+
+        <form class="search" id="search-form" role="search">
+          <label class="visually-hidden" for="query">Szukaj stacji</label>
+          <input class="input" id="query" type="search" placeholder="Nazwa, miasto, telefon"
+                 autocomplete="off" enterkeyhint="search">
+          <button class="btn btn--primary" id="btn-locate" type="button">Blisko mnie</button>
+        </form>
+
+        <div class="toolbar">
+          <button class="btn filters-toggle" id="btn-filters" type="button"
+                  aria-expanded="false" aria-controls="filters-panel">
+            Filtry <span class="filters-count" id="filters-count" hidden></span>
+          </button>
+          <div class="view-toggle" role="group" aria-label="Widok">
+            <button type="button" data-view-target="list" aria-pressed="true">Lista</button>
+            <button type="button" data-view-target="map" aria-pressed="false">Mapa</button>
+          </div>
+        </div>
+
+        <div class="filters-panel" id="filters-panel" hidden>
+          <label class="field">Województwo
+            <select class="input" id="filter-woj">
+              <option value="-1">Wszystkie</option>
+            </select>
+          </label>
+          <label class="field">Otwarte w
+            <select class="input" id="filter-day">
+              <option value="-1">Dowolny dzień</option>
+              <option value="0">Poniedziałek</option>
+              <option value="1">Wtorek</option>
+              <option value="2">Środa</option>
+              <option value="3">Czwartek</option>
+              <option value="4">Piątek</option>
+              <option value="5">Sobota</option>
+              <option value="6">Niedziela</option>
+            </select>
+          </label>
+          <label class="check">
+            <input id="filter-open" type="checkbox"> Otwarte teraz
+          </label>
+          <label class="field">Promień
+            <select class="input" id="filter-radius" disabled>
+              <option value="10">10 km</option>
+              <option value="25" selected>25 km</option>
+              <option value="50">50 km</option>
+              <option value="100">100 km</option>
+            </select>
+          </label>
+          <form class="place field--wide" id="place-form">
+            <label class="field" for="place-input">Miejscowość lub kod pocztowy</label>
+            <div class="place__row">
+              <input class="input" id="place-input" type="text" autocomplete="address-level2" enterkeyhint="go">
+              <button class="btn" type="submit">Ustaw</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="location" id="location-bar" hidden>
+          <span id="location-text"></span>
+          <button class="btn btn--link" id="btn-clear-location" type="button">Wyczyść</button>
+        </div>
+
+        <p class="status" id="status" role="status"></p>
+      </header>
+
+      <main class="results" id="results">
+        <div id="results-list"></div>
+        <footer class="footer">
+          <p>Dane: stan na <time id="data-updated"></time>. Źródła: rejestr BDO i strony stacji.
+             Przed wizytą zadzwoń i potwierdź godziny.</p>
+        </footer>
+      </main>
+    </div>
+
+    <section class="map-pane" aria-label="Mapa">
+      <div class="map" id="map"></div>
+    </section>
+  </div>
+
+  <template id="station-template">
+    <li class="station">
+      <h3 class="station__name"></h3>
+      <p class="station__meta">
+        <span class="station__distance"></span>
+        <span class="badge" hidden></span>
+      </p>
+      <p class="station__address"></p>
+      <div class="station__actions">
+        <a class="btn station__phone"></a>
+        <a class="btn station__nav" target="_blank" rel="noopener">Nawiguj</a>
+        <button class="btn" type="button" data-action="show-on-map">Na mapie</button>
+      </div>
+      <details class="station__hours">
+        <summary></summary>
+        <table class="hours-table"><tbody></tbody></table>
+      </details>
+    </li>
+  </template>
+</body>
+</html>
