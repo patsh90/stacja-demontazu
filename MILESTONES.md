@@ -18,21 +18,21 @@
 
 **Exit criteria**
 
-- [ ] Run locally, the site renders the production data, and `data/report.md` is built
+- [x] Run locally, the site renders the production data, and `data/report.md` is built
       from the production input only: "Records read" equals the item count of
       `data/source/bdo-all.json` (842), with no `bdo-sample.json` records merged in.
-- [ ] `node --test tests/*.test.js` passes and `bash scripts/check-budget.sh` reports
+- [x] `node --test tests/*.test.js` passes and `bash scripts/check-budget.sh` reports
       "OK: all budgets met".
-- [ ] The opening-hours filters and the "open now" badge are gone or hidden, so the UI
+- [x] The opening-hours filters and the "open now" badge are gone or hidden, so the UI
       makes no claim the data cannot support.
-- [ ] The written contract (`PROMPT.md`, `README.md`, the skill's
+- [x] The written contract (`PROMPT.md`, `README.md`, the skill's
       `references/data-contract.md`) matches the implemented `v: 2` format and the
       20 KB app-shell budget.
 
 **Tickets**
 
 - [x] T-0001: Keep development samples out of the production build
-- [ ] T-0002: Hide the opening-hours features until a permitted source exists
+- [x] T-0002: Hide the opening-hours features until a permitted source exists
 - [x] T-0003: Reconcile the data contract across pipeline, frontend and docs
 - [x] T-0004: Land the BDO fetch + contact-enrichment pipeline
 

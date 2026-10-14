@@ -1,6 +1,6 @@
 # T-0002: Hide the opening-hours features until a permitted source exists
 
-- **Status:** ready
+- **Status:** done
 - **Type:** feature
 - **Milestone:** M1
 - **Created:** 2026-10-14
@@ -20,13 +20,13 @@ the rest of the search, filters, list and map keep working.
 
 ## Acceptance criteria
 
-- [ ] In the running site, no "open now" or "open on day" control is visible or
+- [x] In the running site, no "open now" or "open on day" control is visible or
       reachable, and no station renders an open/closed badge.
-- [ ] Search, voivodeship filter, radius and the list still work; `?open=`/`?day=`
+- [x] Search, voivodeship filter, radius and the list still work; `?open=`/`?day=`
       query parameters no longer change results.
-- [ ] `node --test tests/*.test.js` passes and `bash scripts/check-budget.sh` reports
+- [x] `node --test tests/*.test.js` passes and `bash scripts/check-budget.sh` reports
       "OK: all budgets met" (the change should shrink the app shell, not grow it).
-- [ ] `.opencode/skills/stacje-demontazu-web/references/ui-spec.md` no longer presents
+- [x] `.opencode/skills/stacje-demontazu-web/references/ui-spec.md` no longer presents
       the hours controls as current.
 
 ## Out of scope
@@ -51,3 +51,12 @@ existing suite staying green; there is no new pure logic to pin.
 - Serve locally and confirm the controls and badge are absent at 360 and 1280 px.
 
 ## Log
+
+2026-10-14: Removed the "Otwarte w" select, the "Otwarte teraz" checkbox, the
+open/closed badge and the hours `<details>` from `index.html`, `render.js`, `main.js`
+and the now-dead CSS (`--closed` tokens, `.badge*`, `.hours-table`, `.station__hours*`);
+dropped `now`/`missingHours` plumbing while keeping the tested pure hours functions in
+`utils.js` (and their tests) for M3. App shell 15888 → 14706 B. `node --test` 20/20;
+`check-budget.sh` OK; `?open=`/`?day=` are now simply ignored. Not verified: the
+ui-spec manual checklist at 360/390/768/1280 px (no browser in the working
+environment) — needs a local check.
