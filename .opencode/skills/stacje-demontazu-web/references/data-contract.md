@@ -38,7 +38,7 @@ converts each row to an object once at load time; the rest of the code only uses
 | 7 | city | string or null | |
 | 8 | phone | string or null | digits, may start with "+48" |
 | 9 | hours | array of 7 strings, or null | see below |
-| 10 | src | string | data source code: "bdo", "ceidg", "osm", "www", "manual" |
+| 10 | src | string | data source code: "bdo", "ceidg", "osm", "panoramafirm", "www", "manual" |
 | 11 | website | string or null | `v: 2` only; http(s) URL. Absent in `v: 1` rows |
 
 `null` always means *unknown*. The UI shows "brak danych" for unknown values and must never

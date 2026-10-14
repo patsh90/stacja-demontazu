@@ -1,5 +1,13 @@
 # Project: Map & directory of authorized vehicle dismantling stations in Poland (GitHub Pages)
 
+> **Superseded brief (2026-10-14).** This is the original specification. The
+> implemented contract is **`v: 2`**, documented in `ARCHITECTURE.md` and
+> `.opencode/skills/stacje-demontazu-web/references/data-contract.md`. Where this
+> document differs from the code, the code wins: the input is **BDO register JSON**
+> (not CSV), the app-shell budget is **20 KB** (ARCHITECTURE.md D-004), URLs are
+> **relative** (not `/data/…`), and the PRG point-in-polygon voivodeship step and a
+> `requirements.txt` are not used.
+
 ## Goal
 Static site hosted on GitHub Pages listing authorized vehicle dismantling stations
 (stacje demontażu pojazdów) in Poland. Users can:
@@ -17,7 +25,7 @@ UI language: Polish. Code, comments, and docs: English.
 - No frontend framework, no bundler, no npm runtime dependencies. Vanilla HTML/CSS/JS
   (ES modules OK). The only third-party library is Leaflet 1.9.x, SELF-HOSTED in /vendor.
 - Performance budget (transfer sizes, gzipped, as served by GitHub Pages):
-  - index.html + CSS + app JS: ≤ 15 KB
+  - index.html + CSS + app JS: ≤ 15 KB (superseded: the enforced limit is 20 KB — ARCHITECTURE.md D-004)
   - stations.json: ≤ 80 KB for ~1,500 records (if it exceeds this, stop and report
     before splitting the file)
   - Initial load before the map is shown: ≤ 100 KB total, zero third-party requests
@@ -28,30 +36,33 @@ UI language: Polish. Code, comments, and docs: English.
 - Everything must work from a static host with no server-side code.
 
 ## Data contract (shared by both work packages)
-File: /data/stations.json, minified:
+File: data/stations.json (relative URL), minified:
 {
-  "v": 1,
+  "v": 2,
   "updated": "YYYY-MM-DD",
   "woj": ["dolnośląskie","kujawsko-pomorskie","lubelskie","lubuskie","łódzkie",
           "małopolskie","mazowieckie","opolskie","podkarpackie","podlaskie","pomorskie",
           "śląskie","świętokrzyskie","warmińsko-mazurskie","wielkopolskie",
           "zachodniopomorskie"],
-  "s": [[id, lat, lng, wojIdx, name, street, postcode, city, phone, hours, src], ...]
+  "s": [[id, lat, lng, wojIdx, name, street, postcode, city, phone, hours, src, website], ...]
 }
 - lat/lng: numbers rounded to 5 decimals.
 - wojIdx: index into "woj".
 - phone: string of digits with optional leading "+48", or null.
 - hours: null if unknown; otherwise an array of 7 strings, Monday..Sunday.
   "" = closed that day; "0800-1600" = one range; "0800-1200,1300-1600" = several ranges.
-- src: short code of the data source for the record (e.g. "bdo", "www", "manual").
+- src: short code of the data source for the record ("bdo", "ceidg", "osm", "panoramafirm", "www", "manual").
+- website: http(s) URL string, or null (added in v2, index 11).
 - Keep null (not empty string) for unknown values. The UI shows "brak danych" for these.
 
 ---
 
 ## Work package A: data pipeline (Python 3, run offline, outputs committed to the repo)
 
-Input: CSV file(s) in /data/source/ with columns at least: name, street, postcode, city,
-voivodeship (optional), phone (optional), hours_text (optional), src.
+Input (as implemented): JSON exports from the BDO register in `data/source/`, written
+by `scripts/fetch_bdo.py`. Each record carries name, registration_number,
+address_html and optionally phone/website/hours/src. (The original brief assumed CSV
+columns: name, street, postcode, city, voivodeship, phone, hours_text, src.)
 
 Steps:
 1. Normalize: trim whitespace, unify quotes, normalize postcodes to "NN-NNN", phone to
@@ -82,8 +93,10 @@ Rules:
   available from permitted sources, leave it null.
 - Stable ids: derive each id from the source register identifier if one exists;
   otherwise use a hash of the normalized name + address.
-- Provide `python build_data.py` as a single entry point, plus requirements.txt
-  (shapely allowed for point-in-polygon; keep dependencies minimal).
+- Provide `python3 scripts/build_data.py` as the single entry point (superseded: no
+  `requirements.txt`, no shapely — the scripts use the standard library only, and
+  voivodeship comes from the BDO record, not point-in-polygon — ARCHITECTURE.md
+  D-002).
 
 ---
 

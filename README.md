@@ -15,7 +15,7 @@ js/render.js        builds the DOM for one station from the <template>
 js/map.js           lazy Leaflet loading, markers, radius circle, popups
 js/main.js          state, events, render(), URL state, geolocation, place search
 tests/utils.test.js tests for utils.js (node --test)
-data/stations.json  the data (compact rows; see PROMPT.md for the contract)
+data/stations.json  the data (compact rows; see ARCHITECTURE.md and the frontend contract note)
 data/source/*.json  raw BDO register exports (build input; production data only)
 data/samples/*.json development samples, never read by the build
 scripts/fetch_bdo.py     download all pages of the BDO register
@@ -60,7 +60,7 @@ Both must pass before committing.
 - `phone`: digits with optional leading `+48`, or `null`.
 - `hours`: `null` or 7 strings, Monday..Sunday (`""` = closed,
   `"0800-1600"` = one range, `"0800-1200,1300-1600"` = several ranges).
-- `src`: source code (`bdo`, `ceidg`, `osm`, `www`, `manual`).
+- `src`: source code (`bdo`, `ceidg`, `osm`, `panoramafirm`, `www`, `manual`).
 - `website`: http(s) URL, or `null` (added in `v: 2`; absent rows are treated as `null`).
 - `null` always means unknown; the UI shows "brak danych". Never invent data.
 
