@@ -9,7 +9,7 @@ must be increased.
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "updated": "2026-09-18",
   "woj": ["dolnośląskie", "kujawsko-pomorskie", "lubelskie", "lubuskie", "łódzkie",
           "małopolskie", "mazowieckie", "opolskie", "podkarpackie", "podlaskie", "pomorskie",
@@ -17,7 +17,8 @@ must be increased.
           "zachodniopomorskie"],
   "s": [
     ["id", 51.10790, 17.03850, 0, "Name", "ul. Długa 1", "50-001", "Wrocław",
-     "+48600100200", ["0800-1600","0800-1600","0800-1600","0800-1600","0800-1600","0800-1300",""], "bdo"]
+     "+48600100200", ["0800-1600","0800-1600","0800-1600","0800-1600","0800-1600","0800-1300",""], "bdo",
+     "https://example.com"]
   ]
 }
 ```
@@ -37,7 +38,8 @@ converts each row to an object once at load time; the rest of the code only uses
 | 7 | city | string or null | |
 | 8 | phone | string or null | digits, may start with "+48" |
 | 9 | hours | array of 7 strings, or null | see below |
-| 10 | src | string | data source code: "bdo", "www", "manual" |
+| 10 | src | string | data source code: "bdo", "ceidg", "osm", "www", "manual" |
+| 11 | website | string or null | `v: 2` only; http(s) URL. Absent in `v: 1` rows |
 
 `null` always means *unknown*. The UI shows "brak danych" for unknown values and must never
 guess them.
@@ -46,7 +48,7 @@ guess them.
 
 ```js
 {
-  id, lat, lng, woj, name, street, postcode, city, phone, hours, src,
+  id, lat, lng, woj, name, street, postcode, city, phone, hours, src, website,
   address,      // "ul. Długa 1, 50-001 Wrocław" (formatAddress)
   searchText,   // normalize(name + street + postcode + city): lowercase, no diacritics
   phoneDigits,  // "48600100200"

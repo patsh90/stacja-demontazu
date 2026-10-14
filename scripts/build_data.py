@@ -5,7 +5,10 @@ Input: one or more JSON files (each a paginated BDO API response with an
 "items" array, or a bare array). Every record carries at least:
   name, registration_number, address_html
 and optionally (for hand-added data):
-  phone, hours  (7 strings, Monday..Sunday), src
+  phone, website, hours  (7 strings, Monday..Sunday), src
+
+Phone/website may also come from data/contact_cache.json (written by
+enrich_contacts.py), keyed by registration_number.
 
 Steps
   1. Parse address_html into {kraj, woj, powiat, gmina, city, street, postcode}.
@@ -168,6 +171,7 @@ def geocode(address, cache, use_network, report, user_agent):
     """Returns (lat, lng) or (None, None). Caches every result."""
     key = address_key(address)
     if key in cache:
+        report["cache_hits"] += 1
         hit = cache[key]
         return (hit["lat"], hit["lng"]) if hit else (None, None)
 
@@ -176,6 +180,7 @@ def geocode(address, cache, use_network, report, user_agent):
         query = build_query(address)
         if query:
             result = nominatim(query, user_agent)
+            report["net_geocodes"] += 1
         time.sleep(NOMINATIM_DELAY_S)
 
     if result:
@@ -228,7 +233,27 @@ def normalize_postcode(value):
     return value if POSTCODE_RE.match(value) else None
 
 
-def to_row(record, cache, use_network, report, user_agent):
+def normalize_website(value):
+    """http(s) URL with the scheme added, or None."""
+    if not value or not isinstance(value, str):
+        return None
+    url = value.strip().rstrip(".,;")
+    if not url:
+        return None
+    if not re.match(r"^https?://", url, re.I):
+        url = "https://" + url
+    return url
+
+
+def contact_id(record):
+    """Key into data/contact_cache.json: same as enrich_contacts.record_id."""
+    registration = record.get("registration_number")
+    if registration:
+        return str(registration).strip()
+    return hashlib.sha1(normalize(record.get("name")).encode("utf-8")).hexdigest()[:12]
+
+
+def to_row(record, cache, use_network, report, user_agent, contacts):
     """Returns a stations.json row or None (record skipped)."""
     name = clean_value(record.get("name"))
     if not name:
@@ -261,9 +286,10 @@ def to_row(record, cache, use_network, report, user_agent):
         stable_id(record.get("registration_number"), name, key),
         round(lat, 5), round(lng, 5), woj, name,
         fields.get("street"), fields.get("postcode"), fields.get("city"),
-        normalize_phone(record.get("phone")),
+        normalize_phone(record.get("phone") or contacts.get("phone")),
         validate_hours(record.get("hours")),
         record.get("src") or "bdo",
+        normalize_website(record.get("website") or contacts.get("website")),
     ]
 
 
@@ -297,6 +323,39 @@ def write_json(path, data):
         json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
+def format_duration(seconds):
+    seconds = max(0, int(seconds))
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
+
+
+class Progress:
+    """Single-line progress with elapsed time and ETA, written to stderr."""
+
+    def __init__(self, total):
+        self.total = total
+        self.done = 0
+        self.start = time.monotonic()
+
+    def update(self, extra=""):
+        self.done += 1
+        elapsed = time.monotonic() - self.start
+        rate = self.done / elapsed if elapsed else 0
+        eta = (self.total - self.done) / rate if rate else 0
+        line = (f"[{self.done}/{self.total}] "
+                f"elapsed {format_duration(elapsed)} | ETA {format_duration(eta)}"
+                f"{' | ' + extra if extra else ''}")
+        if sys.stderr.isatty():
+            print(f"\r{line:<80}", end="", file=sys.stderr, flush=True)
+        elif self.done % 25 == 0 or self.done == self.total:
+            print(line, file=sys.stderr, flush=True)
+
+    def finish(self):
+        if sys.stderr.isatty() and self.done:
+            print("\r" + " " * 80 + "\r", end="", file=sys.stderr, flush=True)
+
+
 # ---------- Main ----------
 
 def main(argv=None):
@@ -305,6 +364,8 @@ def main(argv=None):
     parser.add_argument("--source-dir", default="data/source", help="directory with raw JSON files")
     parser.add_argument("--output", default="data/stations.json")
     parser.add_argument("--cache", default="data/geocode_cache.json")
+    parser.add_argument("--contacts", default="data/contact_cache.json",
+                        help="phone/website cache written by enrich_contacts.py")
     parser.add_argument("--no-geocode", action="store_true", help="use the cache only, no network")
     parser.add_argument("--user-agent",
                         default="stacje-demontazu-pojazdow/0.1 (admin@stacjedemontazu.pl)",
@@ -313,6 +374,9 @@ def main(argv=None):
 
     cache_path = Path(args.cache)
     cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
+    contacts_path = Path(args.contacts)
+    contacts = (json.loads(contacts_path.read_text(encoding="utf-8"))
+                if contacts_path.exists() else {})
 
     sources = collect_sources(args)
     if not sources:
@@ -324,37 +388,47 @@ def main(argv=None):
         "deduped": 0, "per_woj": [0] * len(WOJ),
         "geocode_failed": [], "low_precision": [], "no_city": [],
         "bad_woj": [], "bad_postcodes": [], "missing_phones": 0,
+        "missing_websites": 0, "net_geocodes": 0, "cache_hits": 0,
     }
+
+    records = [record for source in sources for record in load_records(source)]
+    progress = Progress(len(records))
+    print(f"Processing {len(records)} records from {len(sources)} file(s)…",
+          file=sys.stderr)
 
     rows = []
     seen_keys = set()
     seen_ids = set()
-    for source in sources:
-        for record in load_records(source):
-            report["records_read"] += 1
-            row = to_row(record, cache, args.no_geocode is False, report, args.user_agent)
-            if row is None:
-                report["records_skipped"] += 1
-                continue
-            key = normalize(f"{row[4]}|{row[5]}|{row[7]}")
-            if key in seen_keys:
-                report["deduped"] += 1
-                continue
-            if row[0] in seen_ids:
-                print(f"  duplicate id {row[0]} ({row[4]}); keeping first", file=sys.stderr)
-                report["deduped"] += 1
-                continue
-            seen_keys.add(key)
-            seen_ids.add(row[0])
-            report["per_woj"][row[3]] += 1
-            if row[8] is None:
-                report["missing_phones"] += 1
-            rows.append(row)
+    for record in records:
+        report["records_read"] += 1
+        row = to_row(record, cache, args.no_geocode is False, report, args.user_agent,
+                     contacts.get(contact_id(record)) or {})
+        progress.update(f"geo {report['net_geocodes']} net, {report['cache_hits']} cached")
+        if row is None:
+            report["records_skipped"] += 1
+            continue
+        key = normalize(f"{row[4]}|{row[5]}|{row[7]}")
+        if key in seen_keys:
+            report["deduped"] += 1
+            continue
+        if row[0] in seen_ids:
+            print(f"  duplicate id {row[0]} ({row[4]}); keeping first", file=sys.stderr)
+            report["deduped"] += 1
+            continue
+        seen_keys.add(key)
+        seen_ids.add(row[0])
+        report["per_woj"][row[3]] += 1
+        if row[8] is None:
+            report["missing_phones"] += 1
+        if row[11] is None:
+            report["missing_websites"] += 1
+        rows.append(row)
+    progress.finish()
 
     rows.sort(key=lambda r: (r[3], normalize(r[4])))
     write_json(cache_path, cache)
     write_json(args.output, {
-        "v": 1,
+        "v": 2,
         "updated": date.today().isoformat(),
         "woj": WOJ,
         "s": rows,
@@ -379,6 +453,8 @@ def write_report(output, report):
             lines.append(f"- {name.title()}: {report['per_woj'][i]}")
     if report["missing_phones"]:
         lines.append(f"- no phone: {report['missing_phones']}")
+    if report["missing_websites"]:
+        lines.append(f"- no website: {report['missing_websites']}")
     lines.append("")
     if report["geocode_failed"]:
         lines.append("## Geocoding failures")

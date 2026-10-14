@@ -170,7 +170,7 @@ export function isOpenOnDay(hours, day) {
 // Converts one compact row from stations.json into a readable object
 // and precomputes the search fields once, so filtering stays cheap.
 export function toStation(row) {
-  const [id, lat, lng, woj, name, street, postcode, city, phone, hours, src] = row;
+  const [id, lat, lng, woj, name, street, postcode, city, phone, hours, src, website = null] = row;
   return {
     id: String(id),
     lat,
@@ -183,6 +183,7 @@ export function toStation(row) {
     phone,
     hours,
     src,
+    website,
     address: formatAddress(street, postcode, city),
     searchText: normalize([name, street, postcode, city].join(' ')),
     phoneDigits: digitsOnly(phone),

@@ -104,6 +104,13 @@ const MONDAY_NOON = { day: 0, minutes: 720 };
 const NO_FILTERS = { query: '', woj: -1, openNow: false, day: -1, center: null, radiusKm: 25 };
 const ids = (result) => result.items.map((item) => item.station.id);
 
+test('toStation reads the optional website (v2) and defaults to null (v1)', () => {
+  const v2 = ['x', 52.1, 21.0, 6, 'Test Sp. z o.o.', 'ul. A 1', '00-001', 'Warszawa',
+    null, null, 'bdo', 'https://example.com'];
+  assert.equal(toStation(v2).website, 'https://example.com');
+  assert.equal(toStation(v2.slice(0, 11)).website, null);
+});
+
 test('filterStations: diacritic-insensitive, multi-word search', () => {
   assert.deepEqual(ids(filterStations(STATIONS, { ...NO_FILTERS, query: 'lodz' }, MONDAY_NOON)), ['b']);
   assert.deepEqual(ids(filterStations(STATIONS, { ...NO_FILTERS, query: 'wroclaw zlom' }, MONDAY_NOON)), ['a']);

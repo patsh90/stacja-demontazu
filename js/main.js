@@ -62,7 +62,7 @@ async function init() {
   setStatus('Wczytywanie danych…');
 
   try {
-    const response = await fetch(DATA_URL);
+    const response = await fetch(DATA_URL, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     state.wojNames = data.woj;

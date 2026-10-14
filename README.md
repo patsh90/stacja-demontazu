@@ -16,6 +16,10 @@ js/map.js           lazy Leaflet loading, markers, radius circle, popups
 js/main.js          state, events, render(), URL state, geolocation, place search
 tests/utils.test.js tests for utils.js (node --test)
 data/stations.json  the data (compact rows; see PROMPT.md for the contract)
+data/source/*.json  raw BDO register exports (input)
+scripts/fetch_bdo.py     download all pages of the BDO register
+scripts/enrich_contacts.py  add phone + website from CEIDG / REGON / OSM
+scripts/build_data.py    raw exports -> data/stations.json
 vendor/leaflet/     Leaflet 1.9.4, self-hosted
 scripts/check-budget.sh  gzipped size budget check
 ```
@@ -44,10 +48,10 @@ Both must pass before committing.
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "updated": "YYYY-MM-DD",
   "woj": ["dolnośląskie", "…", "zachodniopomorskie"],
-  "s": [[id, lat, lng, wojIdx, name, street, postcode, city, phone, hours, src], …]
+  "s": [[id, lat, lng, wojIdx, name, street, postcode, city, phone, hours, src, website], …]
 }
 ```
 
@@ -55,13 +59,42 @@ Both must pass before committing.
 - `phone`: digits with optional leading `+48`, or `null`.
 - `hours`: `null` or 7 strings, Monday..Sunday (`""` = closed,
   `"0800-1600"` = one range, `"0800-1200,1300-1600"` = several ranges).
-- `src`: source code (`bdo`, `www`, `manual`).
+- `src`: source code (`bdo`, `ceidg`, `osm`, `www`, `manual`).
+- `website`: http(s) URL, or `null` (added in `v: 2`; absent rows are treated as `null`).
 - `null` always means unknown; the UI shows "brak danych". Never invent data.
+
+## Get the data from the BDO register
+
+```bash
+python3 scripts/fetch_bdo.py          # 17 pages -> data/source/bdo-all.json (jittered)
+```
+
+## Enrich with phone + website
+
+The BDO register publishes name, NIP and address only. `enrich_contacts.py` joins
+in phone and website, keyed by NIP / record, tried in order CEIDG -> REGON ->
+Panorama Firm -> OSM, and caches every lookup in `data/contact_cache.json`
+(committed):
+
+```bash
+export CEIDG_TOKEN=...   # free token, dane.biznes.gov.pl (richest for phone/www)
+export REGON_KEY=...     # free API key, api.stat.gov.pl (phone/email sometimes)
+python3 scripts/enrich_contacts.py           # CEIDG/REGON if keys set, plus OSM
+python3 scripts/enrich_contacts.py --limit 20 --no-osm   # quick test
+```
+
+Values are written back into the source records as `phone` / `website`; unknown
+values stay absent. Manually set fields always win.
+
+> **Panorama Firm (opt-in, `--panoramafirm`):** it exposes phone + website and is
+> crawlable, but its regulamin (WeNet) forbids reusing the data, so bulk extraction
+> may breach their terms and database rights. Disabled by default; use only if you
+> accept that risk.
 
 ## Build data from BDO register exports
 
-Drop the raw JSON exports into `data/source/` (each is a paginated BDO API
-response with an `items` array, or a bare array) and run:
+With raw exports in `data/source/` (each a paginated BDO response with an `items`
+array, or a bare array) and enrichment done, run:
 
 ```bash
 python3 scripts/build_data.py
@@ -73,20 +106,22 @@ The script:
 2. Maps the voivodeship text onto the canonical 16-name list.
 3. Geocodes each unique address via Nominatim (1 request/s, per its usage
    policy) and caches every result in `data/geocode_cache.json` (committed,
-   so re-runs are offline).
-4. Dedupes by name + address, validates, and writes `data/stations.json` plus
+   so re-runs are offline). Shows a progress bar with ETA.
+4. Merges phone/website from `data/contact_cache.json` (if present).
+5. Dedupes by name + address, validates, and writes `data/stations.json` plus
    `data/report.md` (geocoding failures, low-precision hits, invalid postcodes).
 
 Options:
 
 ```bash
 python3 scripts/build_data.py --no-geocode   # offline: use the cache only
+python3 scripts/build_data.py --contacts data/contact_cache.json
 python3 scripts/build_data.py --user-agent "app/0.1 (you@example.com)"  # required by Nominatim
 ```
 
-Per-record fields `phone`, `hours` (7 strings, Monday..Sunday) and `src` are
-optional in the source JSON and pass through when present; otherwise they are
-`null` / `"bdo"`.
+Per-record fields `phone`, `website`, `hours` (7 strings, Monday..Sunday) and
+`src` are optional in the source JSON and pass through when present; otherwise
+they are `null` / `"bdo"`.
 
 ## Deploy
 

@@ -51,3 +51,8 @@ at it rather than repeating the table.
 - `node --test tests/*.test.js` unaffected.
 
 ## Log
+
+2026-10-14: Landed the implemented `v: 2` work on `main`: `website` at row index 11 in
+`build_data.py`, `toStation()`, `render.js` and the station template; the contract note
+and README updated; `node --test` (20) and the budget check pass. `PROMPT.md` is still
+stale (v1 / CSV / 15 KB) and is the remaining part of this ticket.

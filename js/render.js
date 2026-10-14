@@ -33,6 +33,14 @@ export function createStationItem({ station, distance }, now) {
     phone.remove();
   }
 
+  const site = node.querySelector('.station__site');
+  if (station.website) {
+    site.href = station.website;
+    site.setAttribute('aria-label', `Strona internetowa: ${station.name}`);
+  } else {
+    site.remove();
+  }
+
   node.querySelector('.station__nav').href = navigationUrl(station.lat, station.lng);
   node.querySelector('[data-action="show-on-map"]').dataset.id = station.id;
 
