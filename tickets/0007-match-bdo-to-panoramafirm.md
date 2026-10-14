@@ -38,7 +38,7 @@ Work from the diagnostics saved by T-0005: inspect real search pages and listing
 then tighten name cleaning (`_pf_queries`) and path scoring (`_pf_score`) — normalise
 diacritics, compare the house number, require a city match, reject ties. Stay conservative.
 Introduce a small standard-library Python test file (`tests/test_enrich.py`, `unittest`) for
-the pure helpers, and add its command to `ARCHITECTURE.md`.
+the pure helper — or extend the one added in T-0006 — and add its command to `ARCHITECTURE.md`.
 
 **Test-driven:** yes — the name cleaning and path scoring are pure and stated as inputs and
 outputs; write the labelled sample cases first.

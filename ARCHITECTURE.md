@@ -266,3 +266,14 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
   ambiguity leaves `phone`/`website` null and is logged for review.
 - Why: a wrong phone number is worse than a missing one; the point is trustworthy data.
 - Rejected: accepting the best-scoring candidate above a threshold.
+
+### D-015 (2026-10-14): Retry through the Panorama Firm challenge; no cookies, no browser
+- Ticket: T-0009, T-0006
+- Decision: the anti-bot challenge page is detected and retried like a transient error
+  (≈4 attempts, 1.5–4 s jittered); the client keeps no cookies and uses the descriptive
+  User-Agent. If every attempt is challenged, the case is logged as `blocked`.
+- Why: the T-0009 spike measured the challenge at roughly 50% per attempt, independent of
+  User-Agent; a cookie jar made it worse (0/6). Retrying a few times clears it in most cases
+  without leaving the standard library.
+- Rejected: keeping cookies (worse), a browser-like UA (no better), a headless browser for
+  fetching (a dependency and complexity for no measured gain).
