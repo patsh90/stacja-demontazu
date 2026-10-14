@@ -55,7 +55,9 @@ fully replaced, and that is expected to be the last thing to fall into place.
 - Never invent data: a missing field is `null` and the UI shows "brak danych".
 - Data only from permitted sources.
 - Python pipeline scripts use the standard library only; there is no
-  `requirements.txt`.
+  `requirements.txt`. The one exception is an optional, dev-only diagnostic script that may
+  drive a headless browser for screenshots (D-013); it is never part of the build or the
+  shipped site.
 
 ## System overview
 
@@ -74,7 +76,7 @@ enrich_contacts.py ─► source records + ────┤
 | Component | Responsibility | Talks to |
 | --- | --- | --- |
 | `scripts/fetch_bdo.py` | Walk every page of the BDO register search (jittered) into one JSON | BDO endpoint; writes `data/source/` |
-| `scripts/enrich_contacts.py` | Fill `phone`/`website` per record from CEIDG → REGON → Panorama Firm (opt-in) → OSM; cache per record | those services; writes source records + `data/contact_cache.json` |
+| `scripts/enrich_contacts.py` | Fill `phone`/`website` per record; currently Panorama Firm (opt-in) → OSM, with CEIDG/REGON parked (D-012); caches each lookup and writes diagnostics | those services; writes source records + `data/contact_cache.json` + diagnostics |
 | `scripts/build_data.py` | Parse `address_html`, map the voivodeship, geocode (cached), dedupe, validate → rows | Nominatim; reads both caches; writes `data/stations.json` + `data/report.md` |
 | `js/utils.js` | Pure logic: normalise, hours, distance, filtering, `toStation` | imported by render/main |
 | `js/render.js` | DOM for one station from the `<template>` | station objects |
@@ -94,7 +96,9 @@ Everything lives under `data/`:
 | `geocode_cache.json` | yes | `build_data.py` | address key → `{lat,lng,type}` or `null` |
 | `contact_cache.json` | yes | `enrich_contacts.py` | record id → `{phone,website,email,src}`; currently absent |
 | `stations.json` | yes (shipped) | `build_data.py` | the only data file the frontend reads |
-| `report.md` | yes | `build_data.py` | per-voivodeship counts, geocoding gaps |
+| `report.md` | yes | `build_data.py` | per-voivodeship counts, geocoding gaps, contact coverage |
+| `pf_review.md` | yes | `enrich_contacts.py` | review list of skipped/unmatched Panorama Firm cases (T-0005) |
+| `pf_diagnostics/` | no (gitignored) | `enrich_contacts.py` | HTML snapshots of failed/unmatched lookups (T-0005) |
 | `geo/` | — | — | PRG boundaries named in PROMPT.md; not implemented |
 
 `data/stations.json`, version 2:
@@ -122,7 +126,7 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 | CEIDG API v3 | phone + website | needs a free bearer token |
 | GUS REGON BIR1.1 | phone / email | SOAP; needs an API key |
 | OSM Overpass | phone / website | matched by name near the station's coordinates |
-| Panorama Firm | phone / website | **opt-in only**; its ToS forbids reuse (D-008) |
+| Panorama Firm | phone / website | **opt-in only** and the first contact source for now (D-012); its ToS forbids reuse (D-008) |
 
 ## Build, test, run
 
@@ -237,3 +241,27 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
   committed before one-branch-per-ticket could start cleanly.
 - Rejected: retroactively splitting the existing work into ticket branches (churn for
   no gain at this stage).
+
+### D-012 (2026-10-14): Panorama Firm is the first contact source; CEIDG/REGON parked
+- Ticket: M2 (T-0005…T-0008)
+- Decision: `phone`/`website` are filled from Panorama Firm (opt-in) → OSM for now;
+  CEIDG/REGON are not used until a token/key is available.
+- Why: there is no CEIDG token yet, and Panorama Firm has broad contact coverage.
+- Rejected: waiting for the token; relying on OSM alone (thin coverage).
+
+### D-013 (2026-10-14): Diagnostics are HTML snapshots; screenshots are dev-only
+- Ticket: T-0005
+- Decision: the pipeline saves the search and listing HTML for every failed or unmatched
+  lookup (standard library) plus a committed review file; an optional dev-only script may
+  render PNG screenshots with a headless browser.
+- Why: Panorama Firm pages are server-rendered, so saved HTML is enough to diagnose a
+  match, and this keeps the pipeline dependency-free. Screenshots are a convenience and
+  must not become a build dependency.
+- Rejected: making a headless browser a required dependency.
+
+### D-014 (2026-10-14): Never guess an ambiguous match
+- Ticket: T-0007
+- Decision: a record is merged only from a single, confidently matched listing; a tie or
+  ambiguity leaves `phone`/`website` null and is logged for review.
+- Why: a wrong phone number is worse than a missing one; the point is trustworthy data.
+- Rejected: accepting the best-scoring candidate above a threshold.

@@ -1,6 +1,6 @@
 # Milestones: Stacje demontażu pojazdów
 
-**Current milestone:** M1
+**Current milestone:** M2
 
 ## M1: The local directory is correct and honest
 
@@ -36,22 +36,35 @@
 - [x] T-0003: Reconcile the data contract across pipeline, frontend and docs
 - [x] T-0004: Land the BDO fetch + contact-enrichment pipeline
 
-## M2: Contacts are as good as permitted sources allow
+## M2: Panorama Firm enrichment is trustworthy
 
-- **Goal:** most stations show a phone and, where one exists, a website, all from
-  permitted sources.
-- **Makes obsolete:** opening the register or another directory just to find a phone
-  number.
-- **Riskiest assumption tested:** that CEIDG/REGON/OSM can fill a meaningful share of
-  ~660 stations.
-- **Exit criteria:** a full enrichment run with CEIDG/REGON keys;
-  `data/contact_cache.json` committed; `data/report.md` states phone and website
-  coverage; a recorded decision on Panorama Firm (licence, manual for priority
-  stations, or drop).
+- **Goal:** the Panorama Firm source finds the right listing for each station, fetches it
+  politely, explains every failure with evidence, and fills phone/website for as much of
+  the register as it reliably can.
+- **Makes obsolete:** opening a directory by hand to find a station's phone.
+- **Riskiest assumption tested:** that BDO names and addresses can be matched to Panorama
+  Firm listings reliably enough to put the numbers in the data (user-accepted ToS risk,
+  D-008).
+- **Out of scope:** CEIDG/REGON (parked, D-012); the frontend changes only by rebuilding
+  from the new contact cache.
+
+**Exit criteria**
+
+- [ ] Every failed or unmatched lookup leaves an HTML snapshot and one row in the review
+      file.
+- [ ] A labelled sample of hard records (rural "village + number", shared premises, long
+      legal names, diacritics) matches correctly and produces no wrong phone/website.
+- [ ] Runs show jitter between requests and retries with backoff on errors.
+- [ ] `data/contact_cache.json` is committed and `data/report.md` states phone and website
+      coverage from Panorama Firm.
+- [ ] `node --test tests/*.test.js` passes and the budget check is unchanged.
 
 **Tickets**
 
-<!-- Drafted when M1 is finished. -->
+- [ ] T-0005: Save a diagnostic snapshot for every failed or unmatched lookup
+- [ ] T-0006: Make Panorama Firm requests resilient (jitter and retries)
+- [ ] T-0007: Match BDO records to the right Panorama Firm listing
+- [ ] T-0008: Run Panorama Firm across the register and commit the contact cache
 
 ## M3: The opening-hours question is closed
 
@@ -93,6 +106,7 @@
 
 ## Parking lot
 
+- CEIDG/REGON enrichment once a token/key is available (D-012) (2026-10-14)
 - Ask Panorama Firm (WeNet) for a data licence (2026-10-14)
 - Geocode the ~170 skipped addresses and improve geocoding accuracy (2026-10-14)
 - GUGiK geocoding as a Nominatim fallback for Polish addresses (2026-10-14)
