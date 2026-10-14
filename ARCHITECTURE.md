@@ -137,7 +137,8 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 | Enrich contacts | `python3 scripts/enrich_contacts.py` (keys, see README) |
 | Build data | `python3 scripts/build_data.py` |
 | Diagnose Panorama Firm | read `data/pf_review.md`; `python3 scripts/pf_screenshot.py --url …` (dev-only) |
-| Run all tests | `node --test tests/*.test.js` |
+| Run all tests | `node --test tests/*.test.js` and `python3 -m unittest discover -s tests -p 'test_*.py'` |
+| Run Python tests | `python3 -m unittest discover -s tests -p 'test_*.py'` |
 | Check size budget | `bash scripts/check-budget.sh` |
 | Run locally | `python3 -m http.server 8000` then http://localhost:8000 |
 | Deploy (M5) | push to `main`; GitHub Pages serves the repository root |

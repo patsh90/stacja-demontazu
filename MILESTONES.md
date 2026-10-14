@@ -63,7 +63,7 @@
 
 - [x] T-0009: Spike the Panorama Firm anti-bot challenge (informs T-0006)
 - [x] T-0005: Save a diagnostic snapshot for every failed or unmatched lookup
-- [ ] T-0006: Make Panorama Firm requests resilient (jitter and retries)
+- [x] T-0006: Make Panorama Firm requests resilient (jitter and retries)
 - [ ] T-0007: Match BDO records to the right Panorama Firm listing
 - [ ] T-0008: Run Panorama Firm across the register and commit the contact cache
 

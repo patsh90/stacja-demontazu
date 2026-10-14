@@ -1,6 +1,6 @@
 # T-0006: Make Panorama Firm requests resilient (jitter and retries)
 
-- **Status:** in-progress
+- **Status:** done
 - **Type:** feature
 - **Milestone:** M2
 - **Created:** 2026-10-14
@@ -15,16 +15,16 @@ real jitter. Across ~660 records this both loses data and risks hammering the si
 
 ## Acceptance criteria
 
-- [ ] The anti-bot challenge page (empty `<title>` / ~15 KB / "Potwierdź") is detected and
+- [x] The anti-bot challenge page (empty `<title>` / ~15 KB / "Potwierdź") is detected and
       treated as a retryable failure, never as `no results`.
-- [ ] Each request retries on challenge, timeout, HTTP 5xx and URL errors with jittered
+- [x] Each request retries on challenge, timeout, HTTP 5xx and URL errors with jittered
       backoff; defaults ≈3–4 attempts at 1–3 s (the challenge is IP-dependent, near-absent on a
       clean IP — T-0009).
-- [ ] No cookies are kept and no browser is used; the descriptive, overridable User-Agent is
+- [x] No cookies are kept and no browser is used; the descriptive, overridable User-Agent is
       retained (the spike showed neither cookies nor a browser UA helped).
-- [ ] The delay between the two requests of a lookup, and between records, stays jittered;
+- [x] The delay between the two requests of a lookup, and between records, stays jittered;
       no two requests are sent back to back.
-- [ ] If every attempt is challenged, the case is recorded as `blocked` via T-0005, and a run
+- [x] If every attempt is challenged, the case is recorded as `blocked` via T-0005, and a run
       over a sample never raises an unhandled exception.
 
 ## Out of scope
@@ -53,3 +53,11 @@ and outputs; write their tests first.
   written.
 
 ## Log
+
+2026-10-14: Added `is_challenge`, `backoff_seconds`, `FetchFailed` and
+`fetch_with_retries` (≈4 attempts, 1–3 s jittered) to `enrich_contacts.py`; both the search
+and the listing request now go through it, and a permanent failure is recorded via T-0005 as
+`blocked` (challenge) or `fetch error` (HTTP). Added `tests/test_enrich.py` (stdlib
+`unittest`, 10 tests) and the `python3 -m unittest discover …` command to `ARCHITECTURE.md`.
+Verified: 10 Python + 20 node tests pass, budget OK; a live two-record run on the clean IP
+matched the real listing (phone 797638890) and logged only the genuine unmatched case.

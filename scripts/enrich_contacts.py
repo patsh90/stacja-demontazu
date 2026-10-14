@@ -239,6 +239,56 @@ def _pf_get(url):
         return response.read().decode("utf-8", "replace")
 
 
+# --- resilience against the anti-bot challenge (T-0006; spike T-0009) ---
+
+CHALLENGE_MARKERS = ("potwierdź swoją tożsamość", "potwierdz swoja tozsamosc", "captcha")
+
+
+def is_challenge(html):
+    """True when the page is Panorama Firm's anti-bot challenge, not a result.
+    The spike (T-0009) found it is ~15 KB with an empty <title> and "Potwierdź"."""
+    if not html:
+        return False
+    low = html.lower()
+    if any(marker in low for marker in CHALLENGE_MARKERS):
+        return True
+    return len(html) < 18000 and "<title></title>" in low
+
+
+def backoff_seconds(attempt, base=1.0, factor=1.8, cap=3.0):
+    """Jittered, increasing wait before retry `attempt` (1-based)."""
+    delay = min(cap, base * (factor ** (attempt - 1)))
+    return delay * random.uniform(0.8, 1.2)
+
+
+class FetchFailed(Exception):
+    """All retries were exhausted; `reason` is 'blocked' or 'fetch error'."""
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def fetch_with_retries(url, attempts=4):
+    """GET `url`, retrying the anti-bot challenge, timeouts and HTTP errors.
+    Returns the page HTML, or raises FetchFailed after every attempt fails."""
+    reason = "blocked"
+    for attempt in range(1, attempts + 1):
+        try:
+            html = _pf_get(url)
+        except (HTTPError, URLError) as error:
+            reason = "fetch error"
+            print(f"  fetch attempt {attempt}/{attempts}: {error}", file=sys.stderr)
+        else:
+            if not is_challenge(html):
+                return html
+            reason = "blocked"
+            print(f"  fetch attempt {attempt}/{attempts}: challenge page", file=sys.stderr)
+        if attempt < attempts:
+            time.sleep(backoff_seconds(attempt))
+    raise FetchFailed(reason)
+
+
 # Generic legal-form words that dilute a directory search; the brand and the
 # owner names are what actually match.
 PF_STOPWORDS = {
@@ -372,11 +422,12 @@ def panoramafirm_lookup(name, city, street, diag=None, case=None):
     for what in _pf_queries(name):
         search_url = f"{PANORAMAFIRM_SEARCH}?{urlencode({'what': what, 'where': city})}"
         try:
-            search_page = _pf_get(search_url)
-        except (HTTPError, URLError) as error:
-            print(f"  Panorama Firm search error for '{name}': {error}", file=sys.stderr)
+            search_page = fetch_with_retries(search_url)
+        except FetchFailed as failure:
+            print(f"  Panorama Firm search failed for '{name}': {failure.reason}",
+                  file=sys.stderr)
             if diag:
-                diag.record(case or {}, "fetch error", search_url)
+                diag.record(case or {}, failure.reason, search_url)
             return None
         last_search = (search_url, search_page)
         scored = [(_pf_score(path, city, street), path)
@@ -399,11 +450,11 @@ def panoramafirm_lookup(name, city, street, diag=None, case=None):
     time.sleep(random.uniform(0.4, 1.0))
     url = "https://panoramafirm.pl" + quote(listing_path, safe="/,._-~()")
     try:
-        page = _pf_get(url)
-    except (HTTPError, URLError) as error:
-        print(f"  Panorama Firm listing error for '{name}': {error}", file=sys.stderr)
+        page = fetch_with_retries(url)
+    except FetchFailed as failure:
+        print(f"  Panorama Firm listing failed for '{name}': {failure.reason}", file=sys.stderr)
         if diag:
-            diag.record(case or {}, "fetch error", url)
+            diag.record(case or {}, failure.reason, url)
         return None
 
     company = _pf_company(page)

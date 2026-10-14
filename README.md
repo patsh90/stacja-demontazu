@@ -97,6 +97,8 @@ ambiguous saves the page HTML under `data/pf_diagnostics/<id>/` (gitignored) and
 row to `data/pf_review.md` (committed). `--no-diagnostics` turns both off.
 `scripts/pf_screenshot.py` is a dev-only helper that renders one of those pages (or a URL
 from the review file) to a PNG with a headless Chrome/Chromium; the pipeline never uses it.
+Requests retry the site's occasional anti-bot challenge and transient HTTP errors (a few
+jittered attempts), so a lookup only fails after several tries.
 
 ## Build data from BDO register exports
 
