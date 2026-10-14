@@ -31,6 +31,7 @@ import json
 import os
 import random
 import re
+import signal
 import sys
 import time
 from html import unescape
@@ -614,6 +615,11 @@ def lookup_contacts(record, args, use_ceidg, use_regon, use_pf, use_osm, geocode
     return {k: v for k, v in contacts.items() if v}
 
 
+def write_cache(path, cache):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Enrich BDO records with phone + website")
     parser.add_argument("--source-dir", default="data/source")
@@ -632,6 +638,8 @@ def main(argv=None):
     parser.add_argument("--diagnostics-dir", default="data/pf_diagnostics")
     parser.add_argument("--review", default="data/pf_review.md")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--checkpoint", type=int, default=25,
+                        help="write the cache every N records, so a stop can resume")
     parser.add_argument("--min-delay", type=float, default=0.3)
     parser.add_argument("--max-delay", type=float, default=0.9)
     args = parser.parse_args(argv)
@@ -669,7 +677,19 @@ def main(argv=None):
     nip_memo = {}
     dirty = set()
     found = sum(1 for value in cache.values() if value)
+    stop = {"requested": False}
+
+    def request_stop(signum, frame):  # noqa: ARG001
+        stop["requested"] = True
+        print("\nStopping after the current record…", file=sys.stderr)
+
+    signal.signal(signal.SIGTERM, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
+
+    processed = 0
     for path, record in jobs:
+        if stop["requested"]:
+            break
         key = record_id(record)
         have = manual_contacts(record)
 
@@ -692,6 +712,9 @@ def main(argv=None):
                 record[field] = value
                 dirty.add(path)
         progress.update(f"{found} records with contacts")
+        processed += 1
+        if args.checkpoint and processed % args.checkpoint == 0:
+            write_cache(cache_path, cache)  # keep progress on a stop
     progress.finish()
     if diagnostics:
         diagnostics.write_review()
@@ -703,7 +726,7 @@ def main(argv=None):
         path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
+    write_cache(cache_path, cache)
     phones = sum(1 for v in cache.values() if v and v.get("phone"))
     sites = sum(1 for v in cache.values() if v and v.get("website"))
     print(f"Cached {len(cache)} records: {phones} with phone, {sites} with website.")

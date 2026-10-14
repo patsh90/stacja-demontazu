@@ -1,6 +1,6 @@
 # T-0008: Run Panorama Firm across the register and commit the contact cache
 
-- **Status:** draft
+- **Status:** in-progress
 - **Type:** feature
 - **Milestone:** M2
 - **Created:** 2026-10-14
