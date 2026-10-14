@@ -89,8 +89,8 @@ Everything lives under `data/`:
 
 | Path | Committed | Written by | Notes |
 | --- | --- | --- | --- |
-| `source/bdo-all.json` | yes | `fetch_bdo.py` | raw BDO export; the pipeline input |
-| `source/bdo-sample.json` | yes | (dev) | a development sample; **must not reach the build** — T-0001 / D-009 |
+| `source/bdo-all.json` | yes | `fetch_bdo.py` | raw BDO export; the pipeline input (D-010) |
+| `samples/bdo-sample.json` | yes | (dev) | a development sample, kept outside the build input dir (D-009) |
 | `geocode_cache.json` | yes | `build_data.py` | address key → `{lat,lng,type}` or `null` |
 | `contact_cache.json` | yes | `enrich_contacts.py` | record id → `{phone,website,email,src}`; currently absent |
 | `stations.json` | yes (shipped) | `build_data.py` | the only data file the frontend reads |
@@ -142,15 +142,16 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 - One job per file. The frontend is governed by the domain skill
   `.opencode/skills/stacje-demontazu-web/` — read its references before touching
   `index.html`, CSS or JS.
-- Branch per ticket, `ticket/NNNN-short-slug`; commit messages start with `T-NNNN:`.
-  Changes to this file, `MILESTONES.md` and the ticket ship in the same branch as the
+- Ticket branches, `ticket/NNNN-short-slug`, are the target; commit messages start
+  with `T-NNNN:`. M1 is being landed directly on `main` by agreement (D-011), because
+  the pre-existing uncommitted work had to be committed before ticket branches could
+  start.
+- Changes to this file, `MILESTONES.md` and the ticket ship in the same commit as the
   code they describe.
 - `data/stations.json` is generated; never edit it by hand.
 
 ## Open questions
 
-- Should `data/source/bdo-all.json` be committed (reproducible offline build) or
-  re-fetched on demand?
 - What is the GitHub Pages repository name and URL? (M5)
 - Is `v: 1` compatibility in `toStation()` still needed? Every row is `v: 2` today.
 
@@ -221,3 +222,18 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 - Why: `bdo-sample.json` (10 records) is currently merged into the real build, which
   inflates the read count to 852 and relies on dedupe to hide it.
 - Rejected: leaving the sample in place and relying on naming discipline.
+
+### D-010 (2026-10-14): Commit the raw BDO export for a reproducible offline build
+- Ticket: T-0004
+- Decision: `data/source/bdo-all.json` is committed.
+- Why: the build must be reproducible without network access; the file is the pipeline
+  input and changes rarely.
+- Rejected: re-fetching on every build (network-dependent, not reproducible).
+
+### D-011 (2026-10-14): Land M1 on `main`, not on ticket branches
+- Ticket: setup
+- Decision: M1 work goes directly to `main`; ticket branches are deferred.
+- Why: the repository already carried a large body of uncommitted work that had to be
+  committed before one-branch-per-ticket could start cleanly.
+- Rejected: retroactively splitting the existing work into ticket branches (churn for
+  no gain at this stage).

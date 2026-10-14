@@ -1,6 +1,6 @@
-# Data report (2026-10-01)
+# Data report (2026-10-14)
 
-Records read: 852, kept: 662, skipped: 171, deduped: 19.
+Records read: 842, kept: 662, skipped: 171, deduped: 9.
 
 ## Per voivodeship
 - Dolnośląskie: 29

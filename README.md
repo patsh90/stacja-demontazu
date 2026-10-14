@@ -16,7 +16,8 @@ js/map.js           lazy Leaflet loading, markers, radius circle, popups
 js/main.js          state, events, render(), URL state, geolocation, place search
 tests/utils.test.js tests for utils.js (node --test)
 data/stations.json  the data (compact rows; see PROMPT.md for the contract)
-data/source/*.json  raw BDO register exports (input)
+data/source/*.json  raw BDO register exports (build input; production data only)
+data/samples/*.json development samples, never read by the build
 scripts/fetch_bdo.py     download all pages of the BDO register
 scripts/enrich_contacts.py  add phone + website from CEIDG / REGON / OSM
 scripts/build_data.py    raw exports -> data/stations.json
