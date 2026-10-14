@@ -91,6 +91,116 @@ class FetchWithRetriesTest(unittest.TestCase):
             e.fetch_with_retries("u", attempts=2)
         self.assertEqual(caught.exception.reason, "fetch error")
 
+    def test_a_read_timeout_is_retried(self):
+        pages = iter([TimeoutError("timed out"), RESULTS])
+
+        def fake(_url):
+            item = next(pages)
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        e._pf_get = fake
+        self.assertEqual(e.fetch_with_retries("u"), RESULTS)
+
+
+class PfMatchHelpersTest(unittest.TestCase):
+    def test_pf_city_trims_a_stray_house_number(self):
+        self.assertEqual(e._pf_city("Przesiadłów /99"), "Przesiadłów")
+        self.assertEqual(e._pf_city("Gubin"), "Gubin")
+        self.assertEqual(e._pf_city("Wólka - 12a"), "Wólka")
+
+    def test_pf_queries_prefers_a_curly_quoted_brand(self):
+        name = ("Pan Krzysztof Ważka prowadzący działalność gospodarczą pod firmą "
+                "„AUTOKOMPLEKS” Krzysztof Ważka")
+        queries = e._pf_queries(name)
+        self.assertEqual(queries[0], "AUTOKOMPLEKS")
+        self.assertFalse(any("Pan" in q for q in queries))
+
+    def test_pf_queries_keeps_a_hyphenated_brand(self):
+        name = 'PRZEDSIĘBIORSTWO WIELOBRANŻOWE "POL - ZŁOM" SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ'
+        queries = e._pf_queries(name)
+        self.assertIn("POL-ZŁOM", queries)
+
+    def test_pf_queries_offers_a_de_hyphenated_variant(self):
+        name = "MOTO-ROZPĘD ROZPĘDOWSKI SPÓŁKA KOMANDYTOWA"
+        queries = e._pf_queries(name)
+        self.assertIn("MOTO ROZPĘD ROZPĘDOWSKI", queries)
+        self.assertIn("MOTO ROZPĘD", queries)
+
+    def test_pf_queries_drops_legal_boilerplate(self):
+        name = ("Zakład Produkcyjno-Handlowo-Usługowy Punkt Kasacji Pojazdów "
+                "Bolesław Lemański Spółka z ograniczoną odpowiedzialnością")
+        first = e._pf_queries(name)[0]
+        self.assertNotIn("Spółka", first)
+        self.assertNotIn("Sp", first.split())
+
+    def test_pf_stem_treats_two_cards_of_one_firm_alike(self):
+        a = ("/dolnośląskie,oławski,oława,zwierzyniecka,11/"
+             "kasacja_pojazdow_i_innego_sprzetu_mechanicznego_s.c.-kddnn_jgz.html")
+        b = ("/dolnośląskie,oławski,oława,zwierzyniecka,11/"
+             "kasacja_pojazdow_i_innego_sprzetu_mechanicznego_s.c-adntan_jgz.html")
+        self.assertEqual(e._pf_stem(a), e._pf_stem(b))
+
+    def test_pf_stem_differs_for_different_firms(self):
+        a = "/kujawsko_pomorskie,mogileński,nowa_wieś,86/pol_zlom_spolka_jawna-sleyn_kck.html"
+        b = "/śląskie,bielski,jasienica,408/autokompleks_marek_przemyk-abbwxo_prt.html"
+        self.assertNotEqual(e._pf_stem(a), e._pf_stem(b))
+
+    def test_pf_address_ok_postcode(self):
+        company = {"address": {"postalCode": "55-200", "addressLocality": "Oława"}}
+        self.assertTrue(e._pf_address_ok(company, "55-200", "Oława"))
+        self.assertFalse(e._pf_address_ok(company, "00-000", "Oława"))
+
+    def test_pf_address_ok_falls_back_to_locality(self):
+        company = {"address": {"addressLocality": "Oława"}}
+        self.assertTrue(e._pf_address_ok(company, None, "Oława"))
+        self.assertIsNone(e._pf_address_ok({}, None, "Oława"))
+
+
+class PfLookupTest(unittest.TestCase):
+    SEARCH = ('<a href="/dolnośląskie,oławski,oława,zwierzyniecka,11/'
+              'kasacja_pojazdow_i_innego_sprzetu_mechanicznego_s.c.-kddnn_jgz.html">a</a>'
+              '<a href="/dolnośląskie,oławski,oława,zwierzyniecka,11/'
+              'kasacja_pojazdow_i_innego_sprzetu_mechanicznego_s.c-adntan_jgz.html">b</a>')
+
+    def setUp(self):
+        self._sleep = e.time.sleep
+        self._fetch = e.fetch_with_retries
+        e.time.sleep = lambda *_: None
+
+    def tearDown(self):
+        e.time.sleep = self._sleep
+        e.fetch_with_retries = self._fetch
+
+    def _route(self, listing):
+        return lambda url: self.SEARCH if "/szukaj" in url else listing
+
+    def test_two_cards_of_one_firm_are_accepted(self):
+        listing = ('<script type="application/ld+json">'
+                   '{"@type":"LocalBusiness","telephone":"123456789",'
+                   '"address":{"postalCode":"55-200","addressLocality":"Oława"}}'
+                   '</script>')
+        e.fetch_with_retries = self._route(listing)
+        out = e.panoramafirm_lookup("Kasacja Pojazdów i Innego Sprzętu Mechanicznego",
+                                    "Oława", "Zwierzyniecka 11", postcode="55-200")
+        self.assertEqual(out.get("phone"), "123456789")
+
+    def test_address_mismatch_is_rejected(self):
+        listing = ('<script type="application/ld+json">'
+                   '{"@type":"LocalBusiness","telephone":"123456789",'
+                   '"address":{"postalCode":"00-000","addressLocality":"Gdzieś"}}'
+                   '</script>')
+        e.fetch_with_retries = self._route(listing)
+        diag = e.Diagnostics("/tmp/pf_units_diag", "/tmp/pf_units_review.md")
+        out = e.panoramafirm_lookup("Kasacja Pojazdów i innego sprzętu", "Oława",
+                                    "Zwierzyniecka 11", postcode="55-200", diag=diag,
+                                    case={"id": "U1", "name": "x", "city": "Oława",
+                                          "street": "Zwierzyniecka 11"})
+        self.assertEqual(out, {})
+        self.assertTrue(diag.rows)
+        self.assertTrue(all(row["reason"] == "address mismatch" for row in diag.rows))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -64,7 +64,7 @@
 - [x] T-0009: Spike the Panorama Firm anti-bot challenge (informs T-0006)
 - [x] T-0005: Save a diagnostic snapshot for every failed or unmatched lookup
 - [x] T-0006: Make Panorama Firm requests resilient (jitter and retries)
-- [ ] T-0007: Match BDO records to the right Panorama Firm listing
+- [x] T-0007: Match BDO records to the right Panorama Firm listing
 - [ ] T-0008: Run Panorama Firm across the register and commit the contact cache
 
 ## M3: The opening-hours question is closed
@@ -107,6 +107,7 @@
 
 ## Parking lot
 
+- T-0010: Normalize BDO localities that carry a house number (bug, milestone none) (2026-10-14)
 - CEIDG/REGON enrichment once a token/key is available (D-012) (2026-10-14)
 - Ask Panorama Firm (WeNet) for a data licence (2026-10-14)
 - Geocode the ~170 skipped addresses and improve geocoding accuracy (2026-10-14)

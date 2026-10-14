@@ -276,7 +276,7 @@ def fetch_with_retries(url, attempts=4):
     for attempt in range(1, attempts + 1):
         try:
             html = _pf_get(url)
-        except (HTTPError, URLError) as error:
+        except OSError as error:  # URLError, HTTPError, timeouts, connection errors
             reason = "fetch error"
             print(f"  fetch attempt {attempt}/{attempts}: {error}", file=sys.stderr)
         else:
@@ -290,30 +290,91 @@ def fetch_with_retries(url, attempts=4):
 
 
 # Generic legal-form words that dilute a directory search; the brand and the
-# owner names are what actually match.
+# owner names are what actually match. Compared via normalize().
 PF_STOPWORDS = {
-    "przedsiebiorstwo", "przedsiebiorczosc", "handlowo", "uslugowo", "uslugowy",
-    "produkcyjne", "produkcyjno", "firma", "zaklad", "spolka", "sp", "z", "o",
-    "oo", "sc", "sj", "sk", "spj", "spk", "phu", "pphu", "phup", "puh", "puhp",
-    "jawna", "komandytowa", "akcyjna", "ograniczona", "odpowiedzialnoscia",
-    "handlowy", "uslugi", "serwis", "grupa", "and", "oraz",
+    "przedsiebiorstwo", "przedsiebiorczosc", "handlowo", "handlowa", "handlowy",
+    "uslugowo", "uslugowy", "uslugi", "produkcyjne", "produkcyjno", "firma",
+    "zaklad", "spolka", "sp", "z", "o", "oo", "sc", "sj", "sk", "spj", "spk",
+    "phu", "pphu", "phup", "puh", "puhp", "jawna", "komandytowa", "akcyjna",
+    "ograniczona", "odpowiedzialnoscia", "serwis", "grupa", "and", "oraz",
+    "pan", "prowadzacy", "dzialalnosc", "gospodarcza", "gospodarczo", "pod",
+    "wielobranzowe", "transportowo", "okregowa", "stacja", "kontroli", "punkt",
 }
+
+PF_QUOTE_CHARS = "„”\"'«»"
+
+
+def _pf_city(city):
+    """Trim a stray house number off a BDO locality ('Przesiadłów /99' -> 'Przesiadłów')."""
+    return re.sub(r"\s*[/\\-]\s*\d+\s*[a-z]?$", "", (city or "").strip(), flags=re.I).strip()
+
+
+def _de_hyphenated(tokens):
+    """Join tokens with spaces, turning internal hyphens into spaces too."""
+    return re.sub(r"\s+", " ", " ".join(t.replace("-", " ") for t in tokens)).strip()
 
 
 def _pf_queries(name):
-    """Search phrases to try, most specific first (cleaned of legal boilerplate)."""
-    text = re.sub(r"\([^)]*\)", " ", name or "").replace('"', " ").replace("'", " ")
-    tokens = [t for t in re.split(r"[\s,\.]+", text) if len(t) >= 2]
-    keep = [t for t in tokens if normalize(t) not in PF_STOPWORDS]
+    """Search phrases to try, most specific first. A quoted brand wins; then the
+    significant words, with legal boilerplate and dynamics removed; then shorter,
+    more permissive forms."""
+    text = name or ""
+    brand = ""
+    quoted = re.search(r"[„\"'«]([^„”\"'»]+)[”\"'»]", text)
+    if quoted:
+        brand = re.sub(r"\s*-\s*", "-", quoted.group(1)).strip()
+        brand = re.sub(r"\s+", " ", brand)
+
+    cleaned = re.sub(r"[" + re.escape(PF_QUOTE_CHARS) + r"]", " ", text)
+    tokens = []
+    seen = set()
+    for token in re.split(r"[\s,\.]+", cleaned):
+        if len(token) < 2 or token in ("-", "--"):
+            continue
+        norm = normalize(token)
+        if norm in PF_STOPWORDS or norm in seen:
+            continue
+        seen.add(norm)
+        tokens.append(token)
+
     queries = []
-    if keep:
-        queries.append(" ".join(keep))
-        short = " ".join(keep[:3])
-        if short not in queries:
-            queries.append(short)
+    if brand:
+        queries.append(brand)
+    if tokens:
+        queries.append(" ".join(tokens[:4]))
+        queries.append(_de_hyphenated(tokens[:4]))
+        queries.append(" ".join(tokens[:2]))
+        queries.append(_de_hyphenated(tokens[:2]))
+        queries.append(_de_hyphenated(tokens[:1]))
     if not queries:
-        queries.append(" ".join(tokens))
-    return [q for q in queries if q][:2]
+        queries.append(re.sub(r"\s+", " ", cleaned).strip())
+    out = []
+    for query in queries:
+        if query and query not in out:
+            out.append(query)
+    return out[:5]
+
+
+def _pf_stem(path):
+    """A listing path without Panorama Firm's trailing id code, so two cards of
+    the same firm compare equal."""
+    base = re.sub(r"-[a-z]{4,8}_[a-z]{3,4}\.html$", "", path)
+    return re.sub(r"[^a-z0-9]", "", normalize(base))
+
+
+def _pf_address_ok(company, postcode, city):
+    """True / False / None: does the listing's address agree with the record?
+    False only when a postcode is present on both sides and differs."""
+    address = company.get("address") if isinstance(company.get("address"), dict) else {}
+    listing_pc = re.sub(r"\D", "", str(address.get("postalCode") or ""))
+    record_pc = re.sub(r"\D", "", str(postcode or ""))
+    if listing_pc and record_pc:
+        return listing_pc == record_pc
+    locality = normalize(address.get("addressLocality") or "")
+    if locality and city:
+        norm_city = normalize(city)
+        return norm_city in locality or locality in norm_city
+    return None
 
 
 def _pf_listing_paths(html_text):
@@ -411,14 +472,15 @@ class Diagnostics:
         self.review_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def panoramafirm_lookup(name, city, street, diag=None, case=None):
+def panoramafirm_lookup(name, city, street, postcode=None, diag=None, case=None):
     """{phone, website, email, src} from Panorama Firm, or {}; None on failure.
     Opt-in only: bulk reuse is forbidden by their regulamin.
     `diag` (a Diagnostics, or None) records every failure and ambiguity."""
+    city = _pf_city(city)
     if not name or not city:
         return {}
-    listing_path = None
     last_search = None
+    saw_candidate = False
     for what in _pf_queries(name):
         search_url = f"{PANORAMAFIRM_SEARCH}?{urlencode({'what': what, 'where': city})}"
         try:
@@ -433,46 +495,54 @@ def panoramafirm_lookup(name, city, street, diag=None, case=None):
         scored = [(_pf_score(path, city, street), path)
                   for path in _pf_listing_paths(search_page)]
         scored = [(score, path) for score, path in scored if score >= 3]
-        if scored:
-            scored.sort(reverse=True)
-            if len(scored) > 1 and scored[0][0] == scored[1][0]:
-                if diag:
-                    diag.record(case or {}, "ambiguous", search_url, html=search_page)
-                return {}  # ambiguous address match: do not guess
-            listing_path = scored[0][1]
-            break
+        if not scored:
+            time.sleep(random.uniform(0.4, 1.0))
+            continue
+
+        saw_candidate = True
+        scored.sort(reverse=True)
+        tied = [path for score, path in scored if score == scored[0][0]]
+        if len(tied) > 1 and len({_pf_stem(path) for path in tied}) > 1:
+            if diag:
+                diag.record(case or {}, "ambiguous", search_url, html=search_page)
+            return {}  # different firms at one address: do not guess
+
+        url = "https://panoramafirm.pl" + quote(tied[0], safe="/,._-~()")
         time.sleep(random.uniform(0.4, 1.0))
-    if not listing_path:
-        if diag and last_search:
-            diag.record(case or {}, "no results", last_search[0], html=last_search[1])
-        return {}
+        try:
+            page = fetch_with_retries(url)
+        except FetchFailed as failure:
+            print(f"  Panorama Firm listing failed for '{name}': {failure.reason}",
+                  file=sys.stderr)
+            if diag:
+                diag.record(case or {}, failure.reason, url)
+            return None
 
-    time.sleep(random.uniform(0.4, 1.0))
-    url = "https://panoramafirm.pl" + quote(listing_path, safe="/,._-~()")
-    try:
-        page = fetch_with_retries(url)
-    except FetchFailed as failure:
-        print(f"  Panorama Firm listing failed for '{name}': {failure.reason}", file=sys.stderr)
-        if diag:
-            diag.record(case or {}, failure.reason, url)
-        return None
+        company = _pf_company(page)
+        if _pf_address_ok(company, postcode, city) is False:
+            if diag:
+                diag.record(case or {}, "address mismatch", url, html=page, page_name="listing")
+            continue  # wrong firm: try the next query
 
-    company = _pf_company(page)
-    out = {}
-    phone = pick(company, "telephone")
-    email = pick(company, "email")
-    if phone:
-        out["phone"] = phone
-    if email:
-        out["email"] = email
-    website = _pf_website(page)
-    if website:
-        out["website"] = website
-    if out:
-        out["src"] = "panoramafirm"
-    if diag and not (out.get("phone") or out.get("website")):
-        diag.record(case or {}, "no contact", url, html=page, page_name="listing")
-    return out
+        out = {}
+        phone = pick(company, "telephone")
+        email = pick(company, "email")
+        if phone:
+            out["phone"] = phone
+        if email:
+            out["email"] = email
+        website = _pf_website(page)
+        if website:
+            out["website"] = website
+        if out:
+            out["src"] = "panoramafirm"
+        if diag and not (out.get("phone") or out.get("website")):
+            diag.record(case or {}, "no contact", url, html=page, page_name="listing")
+        return out
+
+    if diag and last_search and not saw_candidate:
+        diag.record(case or {}, "no results", last_search[0], html=last_search[1])
+    return {}
 
 
 # ---------- records ----------
@@ -529,7 +599,8 @@ def lookup_contacts(record, args, use_ceidg, use_regon, use_pf, use_osm, geocode
         case = {"id": record_id(record), "name": record.get("name", ""),
                 "city": fields.get("city"), "street": fields.get("street")}
         pf = panoramafirm_lookup(record.get("name", ""), fields.get("city"),
-                                 fields.get("street"), diag=diag, case=case)
+                                 fields.get("street"), postcode=fields.get("postcode"),
+                                 diag=diag, case=case)
         if pf:
             merge_missing(contacts, pf, "phone", "website", "email", "src")
 
