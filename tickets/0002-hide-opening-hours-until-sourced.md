@@ -1,6 +1,6 @@
 # T-0002: Hide the opening-hours features until a permitted source exists
 
-- **Status:** draft
+- **Status:** ready
 - **Type:** feature
 - **Milestone:** M1
 - **Created:** 2026-10-14

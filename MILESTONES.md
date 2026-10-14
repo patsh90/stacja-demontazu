@@ -34,7 +34,7 @@
 - [ ] T-0001: Keep development samples out of the production build
 - [ ] T-0002: Hide the opening-hours features until a permitted source exists
 - [ ] T-0003: Reconcile the data contract across pipeline, frontend and docs
-- [ ] T-0004: Land the BDO fetch + contact-enrichment pipeline
+- [x] T-0004: Land the BDO fetch + contact-enrichment pipeline
 
 ## M2: Contacts are as good as permitted sources allow
 

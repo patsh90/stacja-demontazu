@@ -1,6 +1,6 @@
 # T-0004: Land the BDO fetch and contact-enrichment pipeline
 
-- **Status:** draft
+- **Status:** done
 - **Type:** feature
 - **Milestone:** M1
 - **Created:** 2026-10-14
@@ -16,12 +16,12 @@ them.
 
 ## Acceptance criteria
 
-- [ ] `scripts/fetch_bdo.py` and `scripts/enrich_contacts.py` are committed.
-- [ ] `python3 -m py_compile scripts/*.py` succeeds for all scripts.
-- [ ] A `--limit N` enrichment run against a temp copy of the source (never the real
+- [x] `scripts/fetch_bdo.py` and `scripts/enrich_contacts.py` are committed.
+- [x] `python3 -m py_compile scripts/*.py` succeeds for all scripts.
+- [x] A `--limit N` enrichment run against a temp copy of the source (never the real
       `data/source/`) completes and writes phone/website where a source returns them,
       leaving the rest absent; no invented values.
-- [ ] README documents the fetch → enrich → build order and the CEIDG/REGON keys, the
+- [x] README documents the fetch → enrich → build order and the CEIDG/REGON keys, the
       `--panoramafirm` opt-in and its ToS caveat, and the `--no-geocode` offline build.
 
 ## Out of scope
@@ -48,3 +48,11 @@ documented dry run.
   every source is off.
 
 ## Log
+
+2026-10-14: Landed on `main` (no ticket branch, per the decision to land the existing
+work first). `python3 -m py_compile scripts/*.py` passed. A `--limit` run against a
+temp copy of `data/source/` wrote `phone` for Bielawa ("KOLEKCJA", 797638890) and
+Burzenin ("ZBYNIO", 513159225) and left the rest absent; the real `data/source/` was
+untouched. `data/source/bdo-all.json` (842 records) is committed so the build is
+reproducible offline. README documents fetch → enrich → build, the keys,
+`--panoramafirm` with its ToS caveat, and `--no-geocode`.

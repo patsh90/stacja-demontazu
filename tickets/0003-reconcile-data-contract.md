@@ -1,6 +1,6 @@
 # T-0003: Reconcile the data contract across pipeline, frontend and docs
 
-- **Status:** draft
+- **Status:** ready
 - **Type:** chore
 - **Milestone:** M1
 - **Created:** 2026-10-14
