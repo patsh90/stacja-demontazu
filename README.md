@@ -92,6 +92,12 @@ values stay absent. Manually set fields always win.
 > may breach their terms and database rights. Disabled by default; use only if you
 > accept that risk.
 
+While `--panoramafirm` runs, every lookup that fails, finds no candidate, or is
+ambiguous saves the page HTML under `data/pf_diagnostics/<id>/` (gitignored) and adds a
+row to `data/pf_review.md` (committed). `--no-diagnostics` turns both off.
+`scripts/pf_screenshot.py` is a dev-only helper that renders one of those pages (or a URL
+from the review file) to a PNG with a headless Chrome/Chromium; the pipeline never uses it.
+
 ## Build data from BDO register exports
 
 With raw exports in `data/source/` (each a paginated BDO response with an `items`

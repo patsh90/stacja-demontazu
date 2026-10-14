@@ -20,7 +20,7 @@ Usage:
       [--cache data/contact_cache.json]
       [--geocode-cache data/geocode_cache.json]
       [--ceidg-token TOKEN] [--regon-key KEY]
-      [--panoramafirm] [--no-ceidg] [--no-regon] [--no-osm]
+      [--panoramafirm] [--no-ceidg] [--no-regon] [--no-osm] [--no-diagnostics]
       [--limit N]
 
 Keys may also come from the environment: CEIDG_TOKEN, REGON_KEY.
@@ -321,29 +321,79 @@ def _pf_website(page):
     return normalize_website(preferred[0]) if len(preferred) == 1 else None
 
 
-def panoramafirm_lookup(name, city, street):
+# ---------- diagnostics (T-0005) ----------
+
+def _md(text):
+    """Escape a value for a one-line Markdown table cell."""
+    return str(text or "").replace("|", "\\|").replace("\n", " ").strip()
+
+
+class Diagnostics:
+    """Evidence for Panorama Firm lookups that failed or were ambiguous.
+
+    Saves the fetched HTML under <dir>/<id>/ and one row per case for the review
+    file. HTML snapshots are gitignored; the review file is committed.
+    """
+
+    def __init__(self, directory, review_path):
+        self.dir = Path(directory)
+        self.review_path = Path(review_path)
+        self.rows = []
+
+    def record(self, case, reason, url, html=None, page_name="search"):
+        if html is not None:
+            folder = self.dir / str(case.get("id") or "unknown")
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{page_name}.html").write_text(html, encoding="utf-8")
+        self.rows.append({**case, "reason": reason, "url": url})
+
+    def write_review(self):
+        lines = ["# Panorama Firm review", "",
+                 f"Lookups that failed or were ambiguous: {len(self.rows)}."]
+        if self.rows:
+            lines += ["", "| id | nazwa | miasto | ulica | powód | url |",
+                      "| --- | --- | --- | --- | --- | --- |"]
+            for row in self.rows:
+                lines.append("| {} | {} | {} | {} | {} | {} |".format(
+                    _md(row.get("id")), _md(row.get("name")), _md(row.get("city")),
+                    _md(row.get("street")), _md(row.get("reason")), _md(row.get("url"))))
+        self.review_path.parent.mkdir(parents=True, exist_ok=True)
+        self.review_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def panoramafirm_lookup(name, city, street, diag=None, case=None):
     """{phone, website, email, src} from Panorama Firm, or {}; None on failure.
-    Opt-in only: bulk reuse is forbidden by their regulamin."""
+    Opt-in only: bulk reuse is forbidden by their regulamin.
+    `diag` (a Diagnostics, or None) records every failure and ambiguity."""
     if not name or not city:
         return {}
     listing_path = None
+    last_search = None
     for what in _pf_queries(name):
+        search_url = f"{PANORAMAFIRM_SEARCH}?{urlencode({'what': what, 'where': city})}"
         try:
-            search_page = _pf_get(f"{PANORAMAFIRM_SEARCH}?{urlencode({'what': what, 'where': city})}")
+            search_page = _pf_get(search_url)
         except (HTTPError, URLError) as error:
             print(f"  Panorama Firm search error for '{name}': {error}", file=sys.stderr)
+            if diag:
+                diag.record(case or {}, "fetch error", search_url)
             return None
+        last_search = (search_url, search_page)
         scored = [(_pf_score(path, city, street), path)
                   for path in _pf_listing_paths(search_page)]
         scored = [(score, path) for score, path in scored if score >= 3]
         if scored:
             scored.sort(reverse=True)
             if len(scored) > 1 and scored[0][0] == scored[1][0]:
+                if diag:
+                    diag.record(case or {}, "ambiguous", search_url, html=search_page)
                 return {}  # ambiguous address match: do not guess
             listing_path = scored[0][1]
             break
         time.sleep(random.uniform(0.4, 1.0))
     if not listing_path:
+        if diag and last_search:
+            diag.record(case or {}, "no results", last_search[0], html=last_search[1])
         return {}
 
     time.sleep(random.uniform(0.4, 1.0))
@@ -352,6 +402,8 @@ def panoramafirm_lookup(name, city, street):
         page = _pf_get(url)
     except (HTTPError, URLError) as error:
         print(f"  Panorama Firm listing error for '{name}': {error}", file=sys.stderr)
+        if diag:
+            diag.record(case or {}, "fetch error", url)
         return None
 
     company = _pf_company(page)
@@ -367,6 +419,8 @@ def panoramafirm_lookup(name, city, street):
         out["website"] = website
     if out:
         out["src"] = "panoramafirm"
+    if diag and not (out.get("phone") or out.get("website")):
+        diag.record(case or {}, "no contact", url, html=page, page_name="listing")
     return out
 
 
@@ -401,7 +455,8 @@ def collect_jobs(source_dir):
     return sources, jobs
 
 
-def lookup_contacts(record, args, use_ceidg, use_regon, use_pf, use_osm, geocodes, nip_memo):
+def lookup_contacts(record, args, use_ceidg, use_regon, use_pf, use_osm, geocodes, nip_memo,
+                    diag=None):
     contacts = {}
     nip = str(record.get("nip") or "").strip()
     if nip and (use_ceidg or use_regon):
@@ -420,8 +475,10 @@ def lookup_contacts(record, args, use_ceidg, use_regon, use_pf, use_osm, geocode
         fields = {**parsed, "street": street, "city": city}
 
     if use_pf and fields and not (contacts.get("phone") and contacts.get("website")):
+        case = {"id": record_id(record), "name": record.get("name", ""),
+                "city": fields.get("city"), "street": fields.get("street")}
         pf = panoramafirm_lookup(record.get("name", ""), fields.get("city"),
-                                 fields.get("street"))
+                                 fields.get("street"), diag=diag, case=case)
         if pf:
             merge_missing(contacts, pf, "phone", "website", "email", "src")
 
@@ -448,6 +505,10 @@ def main(argv=None):
     parser.add_argument("--panoramafirm", action="store_true",
                         help="also query panoramafirm.pl (WARNING: their regulamin "
                              "forbids reusing the data; off by default)")
+    parser.add_argument("--no-diagnostics", action="store_true",
+                        help="do not save HTML snapshots or the review file")
+    parser.add_argument("--diagnostics-dir", default="data/pf_diagnostics")
+    parser.add_argument("--review", default="data/pf_review.md")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--min-delay", type=float, default=0.3)
     parser.add_argument("--max-delay", type=float, default=0.9)
@@ -463,6 +524,8 @@ def main(argv=None):
     if use_pf:
         print("WARNING: Panorama Firm bulk reuse is forbidden by their regulamin "
               "(rejestr-bdo / WeNet). Use only if you accept that risk.", file=sys.stderr)
+    diagnostics = (Diagnostics(args.diagnostics_dir, args.review)
+                   if use_pf and not args.no_diagnostics else None)
 
     cache_path = Path(args.cache)
     cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
@@ -494,7 +557,7 @@ def main(argv=None):
             contacts = {}  # already complete by hand, nothing to query
         else:
             contacts = lookup_contacts(record, args, use_ceidg, use_regon, use_pf,
-                                       use_osm, geocodes, nip_memo)
+                                       use_osm, geocodes, nip_memo, diag=diagnostics)
             cache[key] = contacts or None
             if contacts:
                 found += 1
@@ -508,6 +571,9 @@ def main(argv=None):
                 dirty.add(path)
         progress.update(f"{found} records with contacts")
     progress.finish()
+    if diagnostics:
+        diagnostics.write_review()
+        print(f"Panorama Firm review: {len(diagnostics.rows)} cases -> {args.review}")
 
     for path in sorted(dirty):
         wrapper, items = sources[path]  # the same dicts we edited in memory

@@ -1,6 +1,6 @@
 # T-0005: Save a diagnostic snapshot for every failed or unmatched lookup
 
-- **Status:** draft
+- **Status:** done
 - **Type:** feature
 - **Milestone:** M2
 - **Created:** 2026-10-14
@@ -16,16 +16,17 @@ saw and why it gave up.
 
 ## Acceptance criteria
 
-- [ ] With `--panoramafirm`, every lookup that fails, returns no candidate, or is ambiguous
-      writes the search-result HTML and, when a listing was fetched, its HTML, under
-      `data/pf_diagnostics/<id>/`.
-- [ ] Each such case adds one row to `data/pf_review.md`: record id and name, the city and
-      street used, the constructed search URL, and the reason (`no results` / `ambiguous` /
-      `fetch error`).
-- [ ] `data/pf_review.md` is rewritten each run and committed; `data/pf_diagnostics/` is
+- [x] With `--panoramafirm`, every lookup that fails, returns no candidate, matches but
+      yields no contact, or is ambiguous writes the page HTML under
+      `data/pf_diagnostics/<id>/`: `search.html` for search-stage cases, `listing.html`
+      when a listing page was fetched.
+- [x] Each such case adds one row to `data/pf_review.md`: record id and name, the city and
+      street used, the constructed URL, and the reason (`no results` / `no contact` /
+      `ambiguous` / `fetch error`).
+- [x] `data/pf_review.md` is rewritten each run and committed; `data/pf_diagnostics/` is
       gitignored.
-- [ ] `--no-diagnostics` disables both.
-- [ ] `scripts/pf_screenshot.py` is an optional, documented, dev-only script that renders a
+- [x] `--no-diagnostics` disables both.
+- [x] `scripts/pf_screenshot.py` is an optional, documented, dev-only script that renders a
       given diagnostic URL to a PNG with a headless browser; nothing else imports it.
 
 ## Out of scope
@@ -50,3 +51,16 @@ call it from `panoramafirm_lookup` at its failure and ambiguity points. Keep
 - Run with `--no-diagnostics`; confirm nothing is written.
 
 ## Log
+
+2026-10-14: Added a `Diagnostics` sink to `enrich_contacts.py` (`--diagnostics-dir`,
+`--review`, `--no-diagnostics`); `panoramafirm_lookup` now records `no results`,
+`no contact`, `ambiguous` and `fetch error` with the page HTML. `pf_review.md` is
+rewritten per run; `data/pf_diagnostics/` added to `.gitignore`. `scripts/pf_screenshot.py`
+is the dev-only PNG helper. Verified: a live run wrote `search.html` + a review row and
+`--no-diagnostics` wrote neither; a stubbed run proved `no contact` → `listing.html`,
+`ambiguous` → `search.html`, `no results` → `search.html`. tests 20/20; budget unchanged.
+
+The diagnostics immediately earned their keep: Panorama Firm now serves an intermittent
+anti-bot page ("Potwierdź swoją tożsamość", empty `<title>`), so a lookup can return "no
+results" purely from the block, not from a missing listing. Detecting and handling that
+page is T-0006.
