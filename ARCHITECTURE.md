@@ -270,10 +270,12 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 ### D-015 (2026-10-14): Retry through the Panorama Firm challenge; no cookies, no browser
 - Ticket: T-0009, T-0006
 - Decision: the anti-bot challenge page is detected and retried like a transient error
-  (≈4 attempts, 1.5–4 s jittered); the client keeps no cookies and uses the descriptive
-  User-Agent. If every attempt is challenged, the case is logged as `blocked`.
-- Why: the T-0009 spike measured the challenge at roughly 50% per attempt, independent of
-  User-Agent; a cookie jar made it worse (0/6). Retrying a few times clears it in most cases
-  without leaving the standard library.
-- Rejected: keeping cookies (worse), a browser-like UA (no better), a headless browser for
-  fetching (a dependency and complexity for no measured gain).
+  (≈3–4 attempts, 1–3 s jittered), as are HTTP 5xx responses; the client keeps no cookies and
+  uses the descriptive User-Agent. If every attempt fails, the case is logged as `blocked`
+  (challenge) or `fetch error` (HTTP).
+- Why: the T-0009 spike showed the challenge is largely IP-reputation based — ~50% per request
+  on a flagged IP but ~100% on a clean IP, where a 500 was the only failure. A few retries
+  cover both without leaving the standard library.
+- Rejected: keeping cookies (no measured benefit — 0/6 on the flagged IP, 6/6 on the clean
+  one), a browser-like UA (no improvement), and a headless browser for fetching (unnecessary
+  dependency).

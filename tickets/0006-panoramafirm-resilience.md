@@ -1,6 +1,6 @@
 # T-0006: Make Panorama Firm requests resilient (jitter and retries)
 
-- **Status:** draft
+- **Status:** in-progress
 - **Type:** feature
 - **Milestone:** M2
 - **Created:** 2026-10-14
@@ -17,8 +17,9 @@ real jitter. Across ~660 records this both loses data and risks hammering the si
 
 - [ ] The anti-bot challenge page (empty `<title>` / ~15 KB / "Potwierdź") is detected and
       treated as a retryable failure, never as `no results`.
-- [ ] Each request retries on challenge, timeout, HTTP and URL errors with jittered backoff;
-      defaults ≈4 attempts at 1.5–4 s (the spike measured ~50% per attempt).
+- [ ] Each request retries on challenge, timeout, HTTP 5xx and URL errors with jittered
+      backoff; defaults ≈3–4 attempts at 1–3 s (the challenge is IP-dependent, near-absent on a
+      clean IP — T-0009).
 - [ ] No cookies are kept and no browser is used; the descriptive, overridable User-Agent is
       retained (the spike showed neither cookies nor a browser UA helped).
 - [ ] The delay between the two requests of a lookup, and between records, stays jittered;

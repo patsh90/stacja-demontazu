@@ -55,8 +55,22 @@ swoją tożsamość"; real results are **~53–54 KB with 2 listing links**, so 
 detects it. `Set-Cookie` appeared on the no-jar runs, but honouring vs ignoring cookies did
 not help.
 
-**Recommendation for T-0006:** classify the challenge as a *retryable* outcome, not
-`no results`, and retry the same request up to ~4 times with 1.5–4 s jittered backoff
-(~50% per attempt ⇒ ≳90% per record, ~97% at 5). Keep the descriptive UA; do **not** keep
-cookies and do **not** need a browser, so **D-002 holds**. If every attempt is challenged,
-record a `blocked` diagnostic row. Slower spacing alone does not eliminate the challenge.
+**Recommendation for T-0006 (run 1, flagged IP):** classify the challenge as a *retryable*
+outcome, not `no results`, and retry the same request up to ~4 times with 1.5–4 s jittered
+backoff. Keep the descriptive UA; do **not** keep cookies and do **not** need a browser, so
+**D-002 holds**. If every attempt is challenged, record a `blocked` diagnostic row.
+
+2026-10-14 (run 2, new IP): the user changed IP and the spike was re-run unchanged:
+
+- **A** — our UA, no jar: **5/6** (one transient **HTTP 500**).
+- **B** — cookie jar: **6/6** — cookies were *not* harmful this time.
+- **C** — browser UA: **4/4**.
+
+So the challenge is largely **IP-reputation based**, not a per-request coin flip: on a clean IP
+results are near-100%, and a cookie jar behaves fine. The earlier ~50% figure was an artefact
+of the flagged IP.
+
+**Revised recommendation for T-0006:** still detect the challenge and retry it, and also retry
+**HTTP 5xx** (a 500 appeared even on the clean IP); a few jittered attempts (≈3–4, 1–3 s) are
+enough. No cookies (no measured benefit — keep it simple) and no browser. If every attempt
+fails, record `blocked` (challenge) or `fetch error` (HTTP).
