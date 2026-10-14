@@ -1,0 +1,53 @@
+# T-0003: Reconcile the data contract across pipeline, frontend and docs
+
+- **Status:** draft
+- **Type:** chore
+- **Milestone:** M1
+- **Created:** 2026-10-14
+- **Depends on:** nothing
+- **Architecture impact:** none beyond the contract note; records D-003, D-004
+
+## Why
+
+The written contract has drifted from the code, which invites wrong edits:
+
+- `PROMPT.md` still describes `v: 1`, a CSV input, a 15 KB app budget and `/data/`
+  absolute URLs; the code ships `v: 2` (with `website`), reads BDO JSON, enforces
+  20 KB, and uses relative URLs.
+- `README.md`, `.opencode/skills/stacje-demontazu-web/references/data-contract.md`,
+  `toStation()` in `js/utils.js` and `build_data.py` should all state the same `v: 2`
+  format, the same `src` values and the same budgets — verify they do, and fix where
+  they do not.
+
+## Acceptance criteria
+
+- [ ] `PROMPT.md` is either updated to the current contract or clearly marked as the
+      original brief and superseded, pointing to where the contract lives now; it no
+      longer contradicts the code.
+- [ ] `README.md`, `references/data-contract.md`, `toStation()` and `build_data.py`
+      name the same version (`v: 2`), the same row indexes (`website` at 11) and the
+      same `src` values (`bdo`, `ceidg`, `osm`, `panoramafirm`, `www`, `manual`).
+- [ ] The stated budgets match `scripts/check-budget.sh` (20 KB app shell, 80 KB data,
+      50 KB Leaflet).
+- [ ] A grep for the stale values (`"v": 1`, `15 KB`, "CSV") finds no live claims.
+
+## Out of scope
+
+- Changing the contract itself, or the frontend's handling of it.
+- Removing `v: 1` compatibility in `toStation()` (an open question in ARCHITECTURE.md).
+
+## Approach
+
+Read the four documents and the two code sites together; make them agree. Prefer one
+authoritative place (the skill's `references/data-contract.md`) and point the others
+at it rather than repeating the table.
+
+**Test-driven:** no — documentation; verified by reading and grep.
+
+## Test plan
+
+- `grep -rn '"v": 1\|15 KB\|requirements.txt' README.md PROMPT.md .opencode/skills/` and
+  confirm nothing stale remains, or that what remains is explicitly historical.
+- `node --test tests/*.test.js` unaffected.
+
+## Log

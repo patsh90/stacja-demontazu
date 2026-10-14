@@ -1,0 +1,223 @@
+# Architecture: Stacje demontażu pojazdów
+
+## Purpose
+
+A static directory and map of authorised vehicle dismantling stations
+(*stacje demontażu pojazdów*) in Poland, built from the official BDO register. A
+visitor, usually on a phone, wants to legally scrap a car near them: they search, set
+a location, see the nearest stations sorted by distance, and call or navigate to one.
+The UI is Polish; code, comments and docs are English.
+
+## Replaces
+
+- **Replaces:** the official BDO register search (rejestr-bdo.mos.gov.pl).
+- **Must match:** the register's authority — every station listed is a real,
+  authorised one taken from BDO.
+- **Must beat:** finding a legal station nearby fast (search + location + distance),
+  phone and hours in one place, light on a phone or a weak connection, and free of
+  ads, paywalls and trackers.
+- **Old thing can be dropped when:** phone coverage — and opening hours, if a
+  permitted source is ever found — is good enough that a visitor can act without
+  opening the register, **and** the site is deployed.
+
+Decided with the user on 2026-10-14. Opening hours cannot currently be sourced
+legally, so the hours features are hidden (D-006); the register is therefore not yet
+fully replaced, and that is expected to be the last thing to fall into place.
+
+## Non-goals
+
+- No accounts, logins or user profiles.
+- No analytics, trackers or cookies of any kind.
+- No user-submitted stations or edits — the content is read-only.
+- No third-party data fetching in the browser. Map tiles and a single Nominatim place
+  lookup are the only browser-side external requests, and both happen on an explicit
+  user action.
+- No ads, paid listings or sponsored placement.
+- Not a marketing page: no hero, no illustrations, no decorative icons.
+- No scraping of sources whose terms forbid it (Google Maps; Panorama Firm only as an
+  explicitly accepted opt-in, D-008).
+
+## Constraints
+
+- Will be published on GitHub Pages from the `main` branch root in M5; until then it
+  runs locally (`python3 -m http.server`). Every URL is relative so the site works
+  under a project subpath (`/<repo>/`). No server-side code.
+- Vanilla HTML/CSS/JS (ES modules). No framework, bundler, TypeScript, CSS
+  preprocessor or npm runtime dependency. The only third-party library is Leaflet
+  1.9.4, self-hosted in `vendor/leaflet/`.
+- Size budgets, enforced by `scripts/check-budget.sh` (gzipped):
+  - app shell (index.html + css + js) ≤ 20 KB — see D-004 (PROMPT.md said 15 KB);
+  - `data/stations.json` ≤ 80 KB;
+  - Leaflet ≤ 50 KB, loaded only when the map is shown, together with tiles.
+- Zero third-party requests before the map is opened; whole initial load ≲ 100 KB.
+- UI text Polish with correct diacritics; code, comments, docs and commit messages
+  English.
+- Never invent data: a missing field is `null` and the UI shows "brak danych".
+- Data only from permitted sources.
+- Python pipeline scripts use the standard library only; there is no
+  `requirements.txt`.
+
+## System overview
+
+```
+fetch_bdo.py ──► data/source/bdo-all.json ─┐
+                                           │
+enrich_contacts.py ─► source records + ────┤
+                       data/contact_cache.json
+                                           ▼
+                          build_data.py ──► data/stations.json (+ report.md)
+                                 ▲                    │
+                    data/geocode_cache.json           ▼
+                                     static frontend (index.html, css/, js/)
+```
+
+| Component | Responsibility | Talks to |
+| --- | --- | --- |
+| `scripts/fetch_bdo.py` | Walk every page of the BDO register search (jittered) into one JSON | BDO endpoint; writes `data/source/` |
+| `scripts/enrich_contacts.py` | Fill `phone`/`website` per record from CEIDG → REGON → Panorama Firm (opt-in) → OSM; cache per record | those services; writes source records + `data/contact_cache.json` |
+| `scripts/build_data.py` | Parse `address_html`, map the voivodeship, geocode (cached), dedupe, validate → rows | Nominatim; reads both caches; writes `data/stations.json` + `data/report.md` |
+| `js/utils.js` | Pure logic: normalise, hours, distance, filtering, `toStation` | imported by render/main |
+| `js/render.js` | DOM for one station from the `<template>` | station objects |
+| `js/map.js` | Lazy Leaflet load, markers, radius circle, popups | Leaflet (on demand), tiles |
+| `js/main.js` | State, events, `render()`, URL state, geolocation, place search | DOM, utils, map |
+| `scripts/check-budget.sh` | Fail if a gzipped shipped file exceeds its budget | filesystem |
+| `tests/utils.test.js` | `node --test` tests for `utils.js` | imports utils |
+
+## Data
+
+Everything lives under `data/`:
+
+| Path | Committed | Written by | Notes |
+| --- | --- | --- | --- |
+| `source/bdo-all.json` | yes | `fetch_bdo.py` | raw BDO export; the pipeline input |
+| `source/bdo-sample.json` | yes | (dev) | a development sample; **must not reach the build** — T-0001 / D-009 |
+| `geocode_cache.json` | yes | `build_data.py` | address key → `{lat,lng,type}` or `null` |
+| `contact_cache.json` | yes | `enrich_contacts.py` | record id → `{phone,website,email,src}`; currently absent |
+| `stations.json` | yes (shipped) | `build_data.py` | the only data file the frontend reads |
+| `report.md` | yes | `build_data.py` | per-voivodeship counts, geocoding gaps |
+| `geo/` | — | — | PRG boundaries named in PROMPT.md; not implemented |
+
+`data/stations.json`, version 2:
+
+```json
+{ "v": 2, "updated": "YYYY-MM-DD",
+  "woj": ["dolnośląskie", "…", "zachodniopomorskie"],
+  "s": [[id, lat, lng, wojIdx, name, street, postcode, city, phone, hours, src, website], …] }
+```
+
+Rows are arrays to keep the file small. `null` means unknown. `hours` is `null` or
+seven strings, Monday first. `src` is one of `bdo`, `ceidg`, `osm`, `panoramafirm`,
+`www`, `manual`. The contract is documented for the frontend in
+`.opencode/skills/stacje-demontazu-web/references/data-contract.md`; any format change
+bumps `v` and must change the pipeline, `toStation()` and that note together (T-0003).
+
+## External dependencies
+
+| Dependency | Used for | Notes |
+| --- | --- | --- |
+| Leaflet 1.9.4 | the map | self-hosted in `vendor/leaflet/`; loaded only on demand |
+| OSM raster tiles | map background | loaded only after the map is shown |
+| Nominatim | pipeline geocoding; browser place search | 1 request/s; descriptive User-Agent with a contact address; place search on submit only |
+| BDO register search | the station list | JSON POST endpoint, paged |
+| CEIDG API v3 | phone + website | needs a free bearer token |
+| GUS REGON BIR1.1 | phone / email | SOAP; needs an API key |
+| OSM Overpass | phone / website | matched by name near the station's coordinates |
+| Panorama Firm | phone / website | **opt-in only**; its ToS forbids reuse (D-008) |
+
+## Build, test, run
+
+| Task | Command |
+| --- | --- |
+| Install dependencies | none — Python standard library + vendored Leaflet |
+| Fetch BDO data | `python3 scripts/fetch_bdo.py` |
+| Enrich contacts | `python3 scripts/enrich_contacts.py` (keys, see README) |
+| Build data | `python3 scripts/build_data.py` |
+| Run all tests | `node --test tests/*.test.js` |
+| Check size budget | `bash scripts/check-budget.sh` |
+| Run locally | `python3 -m http.server 8000` then http://localhost:8000 |
+| Deploy (M5) | push to `main`; GitHub Pages serves the repository root |
+
+## Conventions
+
+- One job per file. The frontend is governed by the domain skill
+  `.opencode/skills/stacje-demontazu-web/` — read its references before touching
+  `index.html`, CSS or JS.
+- Branch per ticket, `ticket/NNNN-short-slug`; commit messages start with `T-NNNN:`.
+  Changes to this file, `MILESTONES.md` and the ticket ship in the same branch as the
+  code they describe.
+- `data/stations.json` is generated; never edit it by hand.
+
+## Open questions
+
+- Should `data/source/bdo-all.json` be committed (reproducible offline build) or
+  re-fetched on demand?
+- What is the GitHub Pages repository name and URL? (M5)
+- Is `v: 1` compatibility in `toStation()` still needed? Every row is `v: 2` today.
+
+## Decision log
+
+### D-001 (2026-10-14): Vanilla HTML/CSS/JS on GitHub Pages
+- Ticket: setup
+- Decision: static site, no framework or bundler; Leaflet 1.9.4 self-hosted.
+- Why: the target is a phone on a weak connection; a framework and a build step add
+  weight and complexity for no gain at this size.
+- Rejected: SPA frameworks; loading Leaflet from a CDN (a third-party request at load).
+
+### D-002 (2026-10-14): Data pipeline in Python 3, standard library only
+- Ticket: setup
+- Decision: `scripts/*.py` use only the standard library; their outputs are committed.
+- Why: the data changes rarely and must be reproducible offline; dependency
+  management is not worth it here.
+- Rejected: third-party HTTP/geo libraries; a `requirements.txt`.
+
+### D-003 (2026-10-14): Compact row-array data contract, `v: 2` adds `website`
+- Ticket: setup
+- Decision: `stations.json` stores stations as arrays; `v: 2` appends `website` at
+  index 11.
+- Why: array rows keep the file inside the 80 KB gzip budget.
+- Rejected: one object per station (larger); one file per voivodeship (more requests).
+
+### D-004 (2026-10-14): App-shell budget is 20 KB, not 15 KB
+- Ticket: setup
+- Decision: `check-budget.sh` enforces 20480 B for `index.html` + CSS + JS.
+- Why: that is what the script enforces and what the code meets; the 15 KB in
+  PROMPT.md was an early target.
+- Rejected: holding to 15 KB, which would mean dropping features with no user benefit.
+
+### D-005 (2026-10-14): UI Polish, code English
+- Ticket: setup
+- Decision: all user-facing text is Polish; code, comments, docs and commits are
+  English.
+- Why: the audience is Polish; the maintainers read English.
+- Rejected: a bilingual UI (unneeded complexity).
+
+### D-006 (2026-10-14): Ship without opening hours; hide the hours UI
+- Ticket: T-0002
+- Decision: the opening-hours features stay hidden until a permitted hours source
+  exists; `hours` stays `null`.
+- Why: BDO publishes no hours, no legally usable source was found, and a filter that
+  silently excludes every station is misleading.
+- Rejected: keeping the filters on empty data; scraping hours from prohibited sources.
+
+### D-007 (2026-10-14): The BDO register is the sole authoritative station source
+- Ticket: setup
+- Decision: stations come only from the BDO register.
+- Why: trustworthiness is a stated goal and the register is the legal authority.
+- Rejected: scraping Google Maps or Google Places (forbidden by their terms).
+
+### D-008 (2026-10-14): Contact enrichment order; Panorama Firm opt-in only
+- Ticket: setup
+- Decision: `phone`/`website` come from CEIDG → REGON → Panorama Firm (behind a flag)
+  → OSM, cached per record; unknown stays `null`.
+- Why: the official registers are permissible and richest; Panorama Firm exposes the
+  data but its regulamin forbids reuse, so it is off by default and enabling it is an
+  accepted risk.
+- Rejected: Panorama Firm by default; guessing or inventing values.
+
+### D-009 (2026-10-14): Only production inputs in `data/source/`; dev samples live elsewhere
+- Ticket: T-0001
+- Decision: the build reads production inputs only; development samples move out of
+  `data/source/`.
+- Why: `bdo-sample.json` (10 records) is currently merged into the real build, which
+  inflates the read count to 852 and relies on dedupe to hide it.
+- Rejected: leaving the sample in place and relying on naming discipline.
