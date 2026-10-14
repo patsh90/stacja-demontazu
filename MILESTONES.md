@@ -50,14 +50,14 @@
 
 **Exit criteria**
 
-- [ ] Every failed or unmatched lookup leaves an HTML snapshot and one row in the review
+- [x] Every failed or unmatched lookup leaves an HTML snapshot and one row in the review
       file.
-- [ ] A labelled sample of hard records (rural "village + number", shared premises, long
+- [x] A labelled sample of hard records (rural "village + number", shared premises, long
       legal names, diacritics) matches correctly and produces no wrong phone/website.
-- [ ] Runs show jitter between requests and retries with backoff on errors.
-- [ ] `data/contact_cache.json` is committed and `data/report.md` states phone and website
+- [x] Runs show jitter between requests and retries with backoff on errors.
+- [x] `data/contact_cache.json` is committed and `data/report.md` states phone and website
       coverage from Panorama Firm.
-- [ ] `node --test tests/*.test.js` passes and the budget check is unchanged.
+- [x] `node --test tests/*.test.js` passes and the budget check is unchanged.
 
 **Tickets**
 
@@ -65,7 +65,7 @@
 - [x] T-0005: Save a diagnostic snapshot for every failed or unmatched lookup
 - [x] T-0006: Make Panorama Firm requests resilient (jitter and retries)
 - [x] T-0007: Match BDO records to the right Panorama Firm listing
-- [ ] T-0008: Run Panorama Firm across the register and commit the contact cache
+- [x] T-0008: Run Panorama Firm across the register and commit the contact cache
 
 ## M3: The opening-hours question is closed
 
