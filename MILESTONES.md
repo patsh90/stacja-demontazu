@@ -70,6 +70,7 @@
 - [x] T-0007: Match BDO records to the right Panorama Firm listing
 - [x] T-0008: Run Panorama Firm across the register and commit the contact cache
 - [ ] T-0011: Fill missing contacts from OpenStreetMap
+- [ ] T-0012: Spike Google Places on the hardest addresses
 
 ## M3: The opening-hours question is closed
 
