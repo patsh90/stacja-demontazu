@@ -280,3 +280,13 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 - Rejected: keeping cookies (no measured benefit — 0/6 on the flagged IP, 6/6 on the clean
   one), a browser-like UA (no improvement), and a headless browser for fetching (unnecessary
   dependency).
+
+### D-016 (2026-10-15): Fill contact gaps from OSM, marked once per record
+- Ticket: T-0011
+- Decision: a `--fill-osm` pass tries OpenStreetMap once for every record whose cache entry
+  lacks a phone and a website, records an `_osm_checked` marker, and never re-queries Panorama
+  Firm. OSM hits are merged with `src: "osm"`.
+- Why: after the Panorama Firm run 340 of 662 stations still had no phone, and OSM is the only
+  remaining permitted, key-free source. The marker keeps repeat runs cheap.
+- Rejected: re-querying Panorama Firm for the gaps (expensive, and already exhausted); leaving
+  the gaps untried.

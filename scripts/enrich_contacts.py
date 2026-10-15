@@ -577,6 +577,13 @@ def collect_jobs(source_dir):
     return sources, jobs
 
 
+def needs_osm_fill(contacts):
+    """True when a cached record still has no contact and OSM has not been tried."""
+    contacts = contacts or {}
+    return (not (contacts.get("phone") or contacts.get("website"))
+            and not contacts.get("_osm_checked"))
+
+
 def lookup_contacts(record, args, use_ceidg, use_regon, use_pf, use_osm, geocodes, nip_memo,
                     diag=None):
     contacts = {}
@@ -638,6 +645,8 @@ def main(argv=None):
     parser.add_argument("--diagnostics-dir", default="data/pf_diagnostics")
     parser.add_argument("--review", default="data/pf_review.md")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--fill-osm", action="store_true",
+                        help="only fill missing contacts from OpenStreetMap (no Panorama Firm)")
     parser.add_argument("--checkpoint", type=int, default=25,
                         help="write the cache every N records, so a stop can resume")
     parser.add_argument("--min-delay", type=float, default=0.3)
@@ -648,6 +657,9 @@ def main(argv=None):
     use_regon = bool(args.regon_key) and not args.no_regon
     use_osm = not args.no_osm
     use_pf = args.panoramafirm
+    if args.fill_osm:  # a fill pass: OSM only, never re-query Panorama Firm
+        use_ceidg = use_regon = use_pf = False
+        use_osm = True
     if not (use_ceidg or use_regon or use_osm or use_pf):
         print("No source enabled: pass --ceidg-token / --regon-key, or keep OSM on.")
         return 1
@@ -676,7 +688,7 @@ def main(argv=None):
 
     nip_memo = {}
     dirty = set()
-    found = sum(1 for value in cache.values() if value)
+    found = sum(1 for v in cache.values() if v and (v.get("phone") or v.get("website")))
     stop = {"requested": False}
 
     def request_stop(signum, frame):  # noqa: ARG001
@@ -704,6 +716,21 @@ def main(argv=None):
             if contacts:
                 found += 1
             time.sleep(random.uniform(args.min_delay, args.max_delay))  # jitter
+
+        if args.fill_osm and needs_osm_fill(contacts):
+            parsed = parse_address_html(record.get("address_html"))
+            street, city = split_street_city(parsed)
+            coords = geocodes.get(address_key({**parsed, "street": street, "city": city}))
+            contacts = dict(contacts or {})
+            if coords:
+                osm = osm_lookup(record.get("name", ""), coords["lat"], coords["lng"])
+                if osm:
+                    merge_missing(contacts, osm, "phone", "website", "src")
+            contacts["_osm_checked"] = True
+            cache[key] = contacts
+            if contacts.get("phone") or contacts.get("website"):
+                found += 1
+            time.sleep(random.uniform(args.min_delay, args.max_delay))
 
         merge_missing(contacts, have, "phone", "website")  # manual values win
         for field in ("phone", "website"):

@@ -36,17 +36,18 @@
 - [x] T-0003: Reconcile the data contract across pipeline, frontend and docs
 - [x] T-0004: Land the BDO fetch + contact-enrichment pipeline
 
-## M2: Panorama Firm enrichment is trustworthy
+## M2: Contacts as good as permitted sources allow
 
 - **Goal:** the Panorama Firm source finds the right listing for each station, fetches it
   politely, explains every failure with evidence, and fills phone/website for as much of
-  the register as it reliably can.
+  the register as it reliably can; then widen coverage from other permitted sources (OSM
+  now; CEIDG/REGON when a token/key exists).
 - **Makes obsolete:** opening a directory by hand to find a station's phone.
 - **Riskiest assumption tested:** that BDO names and addresses can be matched to Panorama
   Firm listings reliably enough to put the numbers in the data (user-accepted ToS risk,
   D-008).
-- **Out of scope:** CEIDG/REGON (parked, D-012); the frontend changes only by rebuilding
-  from the new contact cache.
+- **Out of scope:** CEIDG/REGON until a token/key exists (D-012); the frontend changes only
+  by rebuilding from the new contact cache.
 
 **Exit criteria**
 
@@ -58,6 +59,8 @@
 - [x] `data/contact_cache.json` is committed and `data/report.md` states phone and website
       coverage from Panorama Firm.
 - [x] `node --test tests/*.test.js` passes and the budget check is unchanged.
+- [ ] Every station without a Panorama Firm contact has been tried against OSM
+      (`_osm_checked` in the cache), and the run reports coverage before/after.
 
 **Tickets**
 
@@ -66,6 +69,7 @@
 - [x] T-0006: Make Panorama Firm requests resilient (jitter and retries)
 - [x] T-0007: Match BDO records to the right Panorama Firm listing
 - [x] T-0008: Run Panorama Firm across the register and commit the contact cache
+- [ ] T-0011: Fill missing contacts from OpenStreetMap
 
 ## M3: The opening-hours question is closed
 

@@ -202,5 +202,18 @@ class PfLookupTest(unittest.TestCase):
         self.assertTrue(all(row["reason"] == "address mismatch" for row in diag.rows))
 
 
+class NeedsOsmFillTest(unittest.TestCase):
+    def test_true_when_no_contact_and_not_checked(self):
+        self.assertTrue(e.needs_osm_fill({}))
+        self.assertTrue(e.needs_osm_fill(None))
+
+    def test_false_when_a_contact_exists(self):
+        self.assertFalse(e.needs_osm_fill({"phone": "123"}))
+        self.assertFalse(e.needs_osm_fill({"website": "https://x"}))
+
+    def test_false_when_already_checked(self):
+        self.assertFalse(e.needs_osm_fill({"_osm_checked": True}))
+
+
 if __name__ == "__main__":
     unittest.main()
