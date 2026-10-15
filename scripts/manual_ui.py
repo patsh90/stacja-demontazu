@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Dev-only: a tiny local UI to fill phone/website by hand.
+"""Dev-only: a tiny local UI to fill phone, website and opening hours by hand.
 
 Serves a page on http://127.0.0.1:8770 and a small JSON API:
-  GET  /api/items    -> the stations from data/stations.json with current contacts + status
-  POST /api/contact  -> {"id","phone","website"} saved to data/manual_contacts.json
+  GET  /api/items    -> the stations from data/stations.json with current values + status
+  POST /api/contact  -> {"id","phone","website","hours"} saved to data/manual_contacts.json
 
 Manual values win over scraped ones. build_data.py merges the file with --manual and marks
 those rows src "manual". This tool is not part of the shipped site.
+
+Hours: seven inputs, Monday..Sunday. Accepts "8-16", "8:00-16:00", "8-12,13-16", "24h",
+"nieczynne"; an empty day means closed. Sending "hours": null clears the manual hours.
 
 Usage:
   python3 scripts/manual_ui.py [--port 8770] [--open]
@@ -19,7 +22,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_data import normalize_phone, normalize_website  # noqa: E402
+from build_data import (  # noqa: E402
+    normalize_day_hours, normalize_phone, normalize_website, pretty_day,
+)
 
 STATE = {"stations": "data/stations.json", "manual": "data/manual_contacts.json"}
 
@@ -37,17 +42,23 @@ def load_items():
     items = []
     for row in data.get("s", []):
         row = list(row) + [None] * 12
-        rid, _, _, _, name, street, postcode, city, phone, _, src, website = row[:12]
+        (rid, _, _, _, name, street, postcode, city,
+         phone, row_hours, src, website) = row[:12]
         override = manual.get(str(rid)) or {}
         phone = override.get("phone") or phone
         website = override.get("website") or website
+        hours = override.get("hours") if isinstance(override.get("hours"), list) else row_hours
+        if not (isinstance(hours, list) and len(hours) == 7):
+            hours = None
         place = " ".join(p for p in [postcode, city] if p)
         address = ", ".join(p for p in [street, place] if p)
         items.append({
             "id": str(rid), "name": name or "", "address": address, "city": city or "",
             "phone": phone or "", "website": website or "",
+            "hours": hours,
+            "hoursText": [pretty_day(day) for day in hours] if hours else [""] * 7,
             "src": "manual" if override else (src or ""),
-            "hasPhone": bool(phone), "hasWebsite": bool(website),
+            "hasPhone": bool(phone), "hasWebsite": bool(website), "hasHours": bool(hours),
         })
     return items
 
@@ -57,34 +68,57 @@ def progress(items):
         "total": len(items),
         "withPhone": sum(1 for i in items if i["hasPhone"]),
         "withWebsite": sum(1 for i in items if i["hasWebsite"]),
+        "withHours": sum(1 for i in items if i["hasHours"]),
         "complete": sum(1 for i in items if i["hasPhone"] and i["hasWebsite"]),
     }
 
 
 def save_contact(payload):
+    """Returns (ok, error). 'hours' absent leaves hours untouched, null clears them."""
     rid = str(payload.get("id") or "").strip()
     if not rid:
-        return False
+        return False, "brak id"
     phone = normalize_phone(payload.get("phone"))
     website = normalize_website(payload.get("website"))
+
+    hours = "__absent__"
+    if "hours" in payload:
+        raw = payload["hours"]
+        if raw is None:
+            hours = None
+        elif isinstance(raw, list) and len(raw) == 7:
+            parsed = [normalize_day_hours(day) for day in raw]
+            if any(day is None for day in parsed):
+                return False, "nieprawidłowe godziny"
+            hours = parsed
+        else:
+            return False, "nieprawidłowe godziny"
+
     path = Path(STATE["manual"])
     manual = load_manual()
     entry = manual.get(rid) or {}
-    if phone:
-        entry["phone"] = phone
-    else:
-        entry.pop("phone", None)
-    if website:
-        entry["website"] = website
-    else:
-        entry.pop("website", None)
+    if "phone" in payload:
+        if phone:
+            entry["phone"] = phone
+        else:
+            entry.pop("phone", None)
+    if "website" in payload:
+        if website:
+            entry["website"] = website
+        else:
+            entry.pop("website", None)
+    if hours != "__absent__":
+        if hours is None:
+            entry.pop("hours", None)
+        else:
+            entry["hours"] = hours
     if entry:
         manual[rid] = entry
     else:
         manual.pop(rid, None)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(manual, ensure_ascii=False, indent=0), encoding="utf-8")
-    return True
+    return True, ""
 
 
 PAGE = """<!doctype html>
@@ -118,9 +152,18 @@ PAGE = """<!doctype html>
   .no { background:#f8e7e3; color:var(--bad); }
   .fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:.4rem; }
   .fields input { width:100%; }
+  .hours { margin-top:.4rem; }
+  .hours summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+  .hours-grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:.35rem;
+                margin:.5rem 0; }
+  .hours-grid label { display:flex; flex-direction:column; gap:.15rem; font-size:.8rem; color:var(--muted); }
+  .hours-grid input { width:100%; }
+  .hours-clear { border-color:var(--line); background:#fff; color:#444; padding:.3rem .6rem; font-size:.85rem; }
   .saved { color:var(--accent); font-size:.85rem; margin-left:.4rem; }
+  .err { color:var(--bad); font-size:.85rem; margin-left:.4rem; }
   .empty { color:var(--muted); padding:1rem; }
-  @media (max-width:640px) { .fields { grid-template-columns:1fr; } }
+  @media (max-width:640px) { .fields { grid-template-columns:1fr; }
+    .hours-grid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
 </style>
 </head>
 <body>
@@ -133,6 +176,8 @@ PAGE = """<!doctype html>
         <option value="phone">Bez telefonu</option>
         <option value="either">Bez telefonu lub www</option>
         <option value="website">Bez www</option>
+        <option value="hours">Bez godzin</option>
+        <option value="withHours">Z godzinami</option>
         <option value="all">Wszystkie</option>
         <option value="done">Zrobione (telefon i www)</option>
       </select>
@@ -143,9 +188,12 @@ PAGE = """<!doctype html>
 </header>
 <main id="list"></main>
 <p class="empty" id="hint">Dane z <code>data/stations.json</code>. Zapis trafia do
-<code>data/manual_contacts.json</code>. Puste pole usuwa wpis ręczny.</p>
+<code>data/manual_contacts.json</code>. Puste pole kontaktu usuwa wpis ręczny. Godziny:
+pn–nd, np. <code>8-16</code>, <code>8:00-16:00</code>, <code>8-12,13-16</code>, <code>24h</code>,
+<code>nieczynne</code>; puste = zamknięte.</p>
 
 <script>
+const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
 const state = { items: [], filter: 'phone', q: '' };
 const els = {
   filter: document.getElementById('filter'),
@@ -168,6 +216,8 @@ function visible(item) {
   if (state.filter === 'phone') return !item.hasPhone;
   if (state.filter === 'website') return !item.hasWebsite;
   if (state.filter === 'either') return !item.hasPhone || !item.hasWebsite;
+  if (state.filter === 'hours') return !item.hasHours;
+  if (state.filter === 'withHours') return item.hasHours;
   if (state.filter === 'done') return item.hasPhone && item.hasWebsite;
   return true;
 }
@@ -176,8 +226,10 @@ function render() {
   const total = state.items.length;
   const withPhone = state.items.filter(i => i.hasPhone).length;
   const withWebsite = state.items.filter(i => i.hasWebsite).length;
+  const withHours = state.items.filter(i => i.hasHours).length;
   const complete = state.items.filter(i => i.hasPhone && i.hasWebsite).length;
-  els.prog.textContent = `zrobione ${complete}/${total} · telefon ${withPhone} · www ${withWebsite}`;
+  els.prog.textContent =
+    `zrobione ${complete}/${total} · telefon ${withPhone} · www ${withWebsite} · godziny ${withHours}`;
   els.bar.style.width = total ? (complete / total * 100) + '%' : '0';
 
   const items = state.items.filter(visible);
@@ -199,7 +251,8 @@ function card(item) {
   name.textContent = item.name;
   const badges = document.createElement('span');
   badges.className = 'badges';
-  badges.append(badge(item.hasPhone, 'telefon'), badge(item.hasWebsite, 'www'));
+  badges.append(badge(item.hasPhone, 'telefon'), badge(item.hasWebsite, 'www'),
+                badge(item.hasHours, 'godziny'));
   head.append(id, name, badges);
 
   const addr = document.createElement('div');
@@ -219,18 +272,66 @@ function card(item) {
   const save = document.createElement('button');
   save.type = 'button';
   save.textContent = 'Zapisz';
-  const saved = document.createElement('span');
-  saved.className = 'saved';
   fields.append(phone, site, save);
 
+  let hoursTouched = false;
+  let hoursCleared = false;
+  const details = document.createElement('details');
+  details.className = 'hours';
+  const summary = document.createElement('summary');
+  summary.textContent = item.hasHours ? 'Godziny otwarcia — edytuj' : 'Godziny otwarcia — dodaj';
+  const grid = document.createElement('div');
+  grid.className = 'hours-grid';
+  const hoursInputs = DAYS.map((label, index) => {
+    const lab = document.createElement('label');
+    const span = document.createElement('span');
+    span.textContent = label;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = '8-16';
+    input.value = item.hoursText[index] || '';
+    input.addEventListener('input', () => { hoursTouched = true; hoursCleared = false; });
+    lab.append(span, input);
+    grid.append(lab);
+    return input;
+  });
+  const clearHours = document.createElement('button');
+  clearHours.type = 'button';
+  clearHours.className = 'hours-clear';
+  clearHours.textContent = 'Wyczyść godziny';
+  clearHours.addEventListener('click', () => {
+    hoursInputs.forEach(i => { i.value = ''; });
+    hoursTouched = true;
+    hoursCleared = true;
+  });
+  details.append(summary, grid, clearHours);
+
+  const saved = document.createElement('span');
+  saved.className = 'saved';
+
   const commit = async () => {
-    const body = JSON.stringify({ id: item.id, phone: phone.value, website: site.value });
-    const res = await fetch('/api/contact', { method: 'POST', body });
-    if (!res.ok) { saved.textContent = 'błąd zapisu'; return; }
+    saved.className = 'saved';
+    saved.textContent = '';
+    const body = { id: item.id, phone: phone.value, website: site.value };
+    if (hoursTouched) body.hours = hoursCleared ? null : hoursInputs.map(i => i.value);
+    let res;
+    try {
+      res = await fetch('/api/contact', { method: 'POST', body: JSON.stringify(body) });
+    } catch (error) {
+      saved.className = 'err'; saved.textContent = 'błąd sieci'; return;
+    }
+    if (!res.ok) { saved.className = 'err'; saved.textContent = 'błąd zapisu'; return; }
     item.phone = phone.value.trim();
     item.website = site.value.trim();
     item.hasPhone = !!item.phone;
     item.hasWebsite = !!item.website;
+    if (hoursTouched) {
+      if (hoursCleared) { item.hours = null; item.hasHours = false; item.hoursText = ['', '', '', '', '', '', '']; }
+      else {
+        item.hoursText = hoursInputs.map(i => i.value.trim());
+        item.hasHours = item.hoursText.some(v => v !== '');
+      }
+    }
     render();
     const first = els.list.querySelector('input[type=tel]');
     if (first) first.focus();
@@ -240,7 +341,7 @@ function card(item) {
   for (const input of [phone, site]) {
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
   }
-  el.append(head, addr, fields, saved);
+  el.append(head, addr, fields, details, saved);
   return el;
 }
 
@@ -274,8 +375,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, PAGE, "text/html; charset=utf-8")
         elif self.path == "/api/items":
             items = load_items()
-            payload = {"items": items, **progress(items)}
-            self._send(200, json.dumps(payload, ensure_ascii=False),
+            self._send(200, json.dumps({"items": items, **progress(items)}, ensure_ascii=False),
                        "application/json; charset=utf-8")
         else:
             self._send(404, "not found", "text/plain; charset=utf-8")
@@ -289,8 +389,8 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
             payload = None
-        ok = bool(payload) and save_contact(payload)
-        self._send(200 if ok else 400, json.dumps({"ok": ok}),
+        ok, error = save_contact(payload) if payload else (False, "bad json")
+        self._send(200 if ok else 400, json.dumps({"ok": ok, "error": error}),
                    "application/json; charset=utf-8")
 
     def log_message(self, *args):  # keep the console quiet
@@ -313,8 +413,7 @@ def main(argv=None):
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{args.port}/"
-    items = load_items()
-    print(f"Serving {len(items)} stations at {url} (Ctrl-C to stop).")
+    print(f"Serving {len(load_items())} stations at {url} (Ctrl-C to stop).")
     if args.open:
         webbrowser.open(url)
     try:

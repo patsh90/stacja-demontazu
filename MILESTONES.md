@@ -72,6 +72,7 @@
 - [ ] T-0011: Fill missing contacts from OpenStreetMap
 - [ ] T-0012: Spike Google Places on the hardest addresses
 - [x] T-0013: Manual contact-entry tool
+- [x] T-0014: Manual hours entry and hours filter
 
 ## M3: The opening-hours question is closed
 

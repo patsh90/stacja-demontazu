@@ -265,6 +265,54 @@ def merge_contact(manual, record, contacts):
     return phone, website, src
 
 
+DAY_CLOSED_WORDS = {"", "-", "x", "nieczynne", "zamkniete", "zamknięte", "wolne", "closed"}
+DAY_ALL_DAY = {"24", "24h", "calodobowo", "całodobowo", "cala doba"}
+
+
+def normalize_day_hours(text):
+    """One day's hours -> 'HHMM-HHMM[,HHMM-HHMM]' or '' (closed); None if unparseable.
+    Accepts '8-16', '8:00-16:00', '8-12,13-16', '24h', 'nieczynne'."""
+    if text is None:
+        return None
+    value = re.sub(r"\s+", " ", str(text).strip().lower())
+    if value in DAY_CLOSED_WORDS:
+        return ""
+    if value in DAY_ALL_DAY:
+        return "0000-2400"
+    ranges = []
+    for part in value.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        match = re.fullmatch(r"(\d{1,2})(?::?(\d{2}))?\s*[-–]\s*(\d{1,2})(?::?(\d{2}))?", part)
+        if not match:
+            return None
+        h1, m1, h2, m2 = match.group(1), match.group(2), match.group(3), match.group(4)
+        if int(h1) > 24 or int(h2) > 24 or int(m1 or 0) > 59 or int(m2 or 0) > 59:
+            return None
+        ranges.append(f"{int(h1):02d}{int(m1 or 0):02d}-{int(h2):02d}{int(m2 or 0):02d}")
+    return ",".join(ranges) if ranges else ""
+
+
+def pretty_day(text):
+    """'0800-1600' -> '8:00-16:00'; '' -> ''."""
+    if not text:
+        return ""
+    out = []
+    for part in text.split(","):
+        start, _, end = part.partition("-")
+        out.append(f"{int(start) // 100}:{int(start) % 100:02d}-{int(end) // 100}:{int(end) % 100:02d}")
+    return ", ".join(out)
+
+
+def merge_hours(manual, record):
+    """Manual hours win; returns a 7-element list or None."""
+    hours = (manual or {}).get("hours")
+    if isinstance(hours, list) and len(hours) == 7 and all(isinstance(d, str) for d in hours):
+        return hours
+    return validate_hours(record.get("hours"))
+
+
 def to_row(record, cache, use_network, report, user_agent, contacts, manual=None):
     """Returns a stations.json row or None (record skipped)."""
     name = clean_value(record.get("name"))
@@ -300,7 +348,7 @@ def to_row(record, cache, use_network, report, user_agent, contacts, manual=None
         round(lat, 5), round(lng, 5), woj, name,
         fields.get("street"), fields.get("postcode"), fields.get("city"),
         phone,
-        validate_hours(record.get("hours")),
+        merge_hours(manual, record),
         src,
         website,
     ]

@@ -96,7 +96,7 @@ Everything lives under `data/`:
 | `samples/bdo-sample.json` | yes | (dev) | a development sample, kept outside the build input dir (D-009) |
 | `geocode_cache.json` | yes | `build_data.py` | address key → `{lat,lng,type}` or `null` |
 | `contact_cache.json` | yes | `enrich_contacts.py` | record id → `{phone,website,email,src}` |
-| `manual_contacts.json` | yes | `manual_ui.py` | hand-entered `id → {phone, website}`; wins over scraped (D-017) |
+| `manual_contacts.json` | yes | `manual_ui.py` | hand-entered `id → {phone, website, hours}`; wins over scraped (D-017) |
 | `stations.json` | yes (shipped) | `build_data.py` | the only data file the frontend reads |
 | `report.md` | yes | `build_data.py` | per-voivodeship counts, geocoding gaps, contact coverage |
 | `pf_review.md` | yes | `enrich_contacts.py` | review list of skipped/unmatched Panorama Firm cases (T-0005) |
@@ -296,9 +296,9 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 
 ### D-017 (2026-10-15): Manual contacts live in their own file and win over scraped ones
 - Ticket: T-0013
-- Decision: hand-entered phone/website are kept in `data/manual_contacts.json` (id ->
-  {phone, website}), applied by `build_data.py --manual` with priority over scraped values and
-  `src: "manual"`. A dev-only tool (`scripts/manual_ui.py`) writes that file.
+- Decision: hand-entered phone/website/opening-hours are kept in `data/manual_contacts.json`
+  (id -> {phone, website, hours}), applied by `build_data.py --manual` with priority over
+  scraped values and `src: "manual"`. A dev-only tool (`scripts/manual_ui.py`) writes that file.
 - Why: some stations are on no permitted source; a human can fill them, and keeping manual
   values separate makes them auditable and trivially reversible, and avoids a scraper re-run
   overwriting them.

@@ -238,5 +238,30 @@ class MergeContactTest(unittest.TestCase):
         self.assertEqual(b.merge_contact({}, {}, {})[2], "bdo")
 
 
+class MergeHoursTest(unittest.TestCase):
+    def test_normalize_day_hours(self):
+        self.assertEqual(b.normalize_day_hours("8-16"), "0800-1600")
+        self.assertEqual(b.normalize_day_hours("8:00-16:00"), "0800-1600")
+        self.assertEqual(b.normalize_day_hours("8-12,13-16"), "0800-1200,1300-1600")
+        self.assertEqual(b.normalize_day_hours("24h"), "0000-2400")
+        self.assertEqual(b.normalize_day_hours("nieczynne"), "")
+        self.assertEqual(b.normalize_day_hours("22-02"), "2200-0200")
+        self.assertIsNone(b.normalize_day_hours("abc"))
+
+    def test_pretty_day(self):
+        self.assertEqual(b.pretty_day("0800-1600"), "8:00-16:00")
+        self.assertEqual(b.pretty_day(""), "")
+
+    def test_merge_hours_manual_wins(self):
+        manual = {"hours": ["0800-1600"] * 5 + ["0800-1300", ""]}
+        record = {"hours": ["0900-1700"] * 7}
+        self.assertEqual(b.merge_hours(manual, record), manual["hours"])
+
+    def test_merge_hours_falls_back_to_record(self):
+        record = {"hours": ["0900-1700"] * 7}
+        self.assertEqual(b.merge_hours({}, record), record["hours"])
+        self.assertIsNone(b.merge_hours({}, {}))
+
+
 if __name__ == "__main__":
     unittest.main()
