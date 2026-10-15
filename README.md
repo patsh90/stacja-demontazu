@@ -111,7 +111,8 @@ python3 scripts/manual_ui.py --open     # http://127.0.0.1:8770
 It lists the stations with a status, hides the rows you have already finished, and writes
 `data/manual_contacts.json`. Per station you can supply a **phone**, a **website**, and the
 **opening hours** (seven fields, Monday–Sunday: `8-16`, `8:00-16:00`, `8-12,13-16`, `24h`,
-`nieczynne`; an empty day means closed). Filters: without phone, without website, without
+`nieczynne`; an empty day means closed; **"Uzupełnij pn–pt"** fills Monday–Friday at once).
+Filters: without phone, without website, without
 either, **without hours**, with hours, all, done — plus a name/city search.
 `build_data.py` merges the file automatically (`--manual`); manual values win over scraped
 ones and are marked `src: "manual"`.

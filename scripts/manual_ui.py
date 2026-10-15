@@ -156,6 +156,8 @@ PAGE = """<!doctype html>
   .hours summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
   .hours-grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:.35rem;
                 margin:.5rem 0; }
+  .hours-prefill { display:flex; gap:.4rem; align-items:center; margin:.4rem 0 0; }
+  .hours-prefill input { width:8rem; }
   .hours-grid label { display:flex; flex-direction:column; gap:.15rem; font-size:.8rem; color:var(--muted); }
   .hours-grid input { width:100%; }
   .hours-clear { border-color:var(--line); background:#fff; color:#444; padding:.3rem .6rem; font-size:.85rem; }
@@ -295,6 +297,29 @@ function card(item) {
     grid.append(lab);
     return input;
   });
+  const prefillRow = document.createElement('div');
+  prefillRow.className = 'hours-prefill';
+  const prefillValue = document.createElement('input');
+  prefillValue.type = 'text';
+  prefillValue.placeholder = 'np. 8-16';
+  const prefillBtn = document.createElement('button');
+  prefillBtn.type = 'button';
+  prefillBtn.className = 'hours-clear';
+  prefillBtn.textContent = 'Uzupełnij pn–pt';
+  const prefillWeekdays = () => {
+    const value = prefillValue.value.trim();
+    if (!value) return;
+    hoursInputs.slice(0, 5).forEach(input => { input.value = value; });
+    hoursTouched = true;
+    hoursCleared = false;
+    hoursInputs[5].focus();
+  };
+  prefillBtn.addEventListener('click', prefillWeekdays);
+  prefillValue.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); prefillWeekdays(); }
+  });
+  prefillRow.append(prefillValue, prefillBtn);
+
   const clearHours = document.createElement('button');
   clearHours.type = 'button';
   clearHours.className = 'hours-clear';
@@ -304,7 +329,7 @@ function card(item) {
     hoursTouched = true;
     hoursCleared = true;
   });
-  details.append(summary, grid, clearHours);
+  details.append(summary, prefillRow, grid, clearHours);
 
   const saved = document.createElement('span');
   saved.className = 'saved';
