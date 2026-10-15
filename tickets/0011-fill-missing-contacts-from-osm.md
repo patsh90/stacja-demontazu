@@ -47,3 +47,15 @@ pure and will be tested; the network call is verified by a limited run.
 - Full `--fill-osm` run, then `build_data.py`, comparing coverage before/after.
 
 ## Log
+
+2026-10-15: Added `--fill-osm` (an OSM-only pass with an `_osm_checked` marker that never
+re-queries Panorama Firm) and `needs_osm_fill` (+3 tests; 25 total). The first run was stopped:
+**all three Overpass mirrors were failing** (HTTP 429/500/504), and the first version wrongly
+marked records `_osm_checked` even when the service failed. Fixed to mark only on a definitive
+answer (`osm is not None`), and the 12 bogus markers from that run were removed from the cache.
+The full fill run is **deferred until Overpass recovers**; `--fill-osm` is ready to run then.
+
+**Blocked:** Overpass service availability.
+
+**Acceptance status:** code and tests done; the full run (and its before/after coverage report)
+is pending.

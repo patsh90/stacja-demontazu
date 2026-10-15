@@ -722,14 +722,14 @@ def main(argv=None):
             street, city = split_street_city(parsed)
             coords = geocodes.get(address_key({**parsed, "street": street, "city": city}))
             contacts = dict(contacts or {})
-            if coords:
-                osm = osm_lookup(record.get("name", ""), coords["lat"], coords["lng"])
-                if osm:
-                    merge_missing(contacts, osm, "phone", "website", "src")
-            contacts["_osm_checked"] = True
-            cache[key] = contacts
-            if contacts.get("phone") or contacts.get("website"):
-                found += 1
+            osm = osm_lookup(record.get("name", ""), coords["lat"], coords["lng"]) if coords else None
+            if osm:
+                merge_missing(contacts, osm, "phone", "website", "src")
+            if coords and osm is not None:  # a definitive answer scales to mark
+                contacts["_osm_checked"] = True
+                cache[key] = contacts
+                if contacts.get("phone") or contacts.get("website"):
+                    found += 1
             time.sleep(random.uniform(args.min_delay, args.max_delay))
 
         merge_missing(contacts, have, "phone", "website")  # manual values win
