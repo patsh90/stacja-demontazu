@@ -7,6 +7,7 @@ from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import enrich_contacts as e  # noqa: E402
+import build_data as b  # noqa: E402
 
 CHALLENGE = ('<html><head><title></title></head><body>'
              'Potwierdź swoją tożsamość captcha</body></html>')
@@ -213,6 +214,28 @@ class NeedsOsmFillTest(unittest.TestCase):
 
     def test_false_when_already_checked(self):
         self.assertFalse(e.needs_osm_fill({"_osm_checked": True}))
+
+
+class MergeContactTest(unittest.TestCase):
+    def test_manual_beats_record_and_cache(self):
+        phone, website, src = b.merge_contact(
+            {"phone": "111222333", "website": "https://a.pl"},
+            {"phone": "444555666", "website": "https://b.pl"}, {"phone": "777888999"})
+        self.assertEqual(phone, "111222333")
+        self.assertEqual(website, "https://a.pl")
+        self.assertEqual(src, "manual")
+
+    def test_record_beats_cache(self):
+        phone, _, src = b.merge_contact({}, {"phone": "444555666"}, {"phone": "777888999"})
+        self.assertEqual(phone, "444555666")
+        self.assertEqual(src, "bdo")
+
+    def test_cache_is_the_last_resort(self):
+        phone, _, _ = b.merge_contact({}, {}, {"phone": "777888999"})
+        self.assertEqual(phone, "777888999")
+
+    def test_no_manual_means_bdo_src(self):
+        self.assertEqual(b.merge_contact({}, {}, {})[2], "bdo")
 
 
 if __name__ == "__main__":

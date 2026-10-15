@@ -100,6 +100,18 @@ from the review file) to a PNG with a headless Chrome/Chromium; the pipeline nev
 Requests retry the site's occasional anti-bot challenge and transient HTTP errors (a few
 jittered attempts), so a lookup only fails after several tries.
 
+## Fill contacts by hand
+
+Some stations are on no permitted source. Fill them by hand in a small local tool:
+
+```bash
+python3 scripts/manual_ui.py --open     # http://127.0.0.1:8770
+```
+
+It lists the stations with a status, hides the rows you have already finished, and writes
+`data/manual_contacts.json`. `build_data.py` merges that file automatically (`--manual`);
+manual values win over scraped ones and are marked `src: "manual"`.
+
 ## Build data from BDO register exports
 
 With raw exports in `data/source/` (each a paginated BDO response with an `items`

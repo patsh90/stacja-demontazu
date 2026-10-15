@@ -77,7 +77,8 @@ enrich_contacts.py ─► source records + ────┤
 | --- | --- | --- |
 | `scripts/fetch_bdo.py` | Walk every page of the BDO register search (jittered) into one JSON | BDO endpoint; writes `data/source/` |
 | `scripts/enrich_contacts.py` | Fill `phone`/`website` per record; currently Panorama Firm (opt-in) → OSM, with CEIDG/REGON parked (D-012); caches each lookup and writes diagnostics | those services; writes source records + `data/contact_cache.json` + diagnostics |
-| `scripts/build_data.py` | Parse `address_html`, map the voivodeship, geocode (cached), dedupe, validate → rows | Nominatim; reads both caches; writes `data/stations.json` + `data/report.md` |
+| `scripts/build_data.py` | Parse `address_html`, map the voivodeship, geocode (cached), dedupe, validate → rows | Nominatim; reads both caches and manual contacts; writes `data/stations.json` + `data/report.md` |
+| `scripts/manual_ui.py` | Dev-only local UI to fill missing contacts by hand | reads `stations.json`; writes `data/manual_contacts.json` |
 | `js/utils.js` | Pure logic: normalise, hours, distance, filtering, `toStation` | imported by render/main |
 | `js/render.js` | DOM for one station from the `<template>` | station objects |
 | `js/map.js` | Lazy Leaflet load, markers, radius circle, popups | Leaflet (on demand), tiles |
@@ -94,7 +95,8 @@ Everything lives under `data/`:
 | `source/bdo-all.json` | yes | `fetch_bdo.py` | raw BDO export; the pipeline input (D-010) |
 | `samples/bdo-sample.json` | yes | (dev) | a development sample, kept outside the build input dir (D-009) |
 | `geocode_cache.json` | yes | `build_data.py` | address key → `{lat,lng,type}` or `null` |
-| `contact_cache.json` | yes | `enrich_contacts.py` | record id → `{phone,website,email,src}`; currently absent |
+| `contact_cache.json` | yes | `enrich_contacts.py` | record id → `{phone,website,email,src}` |
+| `manual_contacts.json` | yes | `manual_ui.py` | hand-entered `id → {phone, website}`; wins over scraped (D-017) |
 | `stations.json` | yes (shipped) | `build_data.py` | the only data file the frontend reads |
 | `report.md` | yes | `build_data.py` | per-voivodeship counts, geocoding gaps, contact coverage |
 | `pf_review.md` | yes | `enrich_contacts.py` | review list of skipped/unmatched Panorama Firm cases (T-0005) |
@@ -136,6 +138,7 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 | Fetch BDO data | `python3 scripts/fetch_bdo.py` |
 | Enrich contacts | `python3 scripts/enrich_contacts.py` (keys, see README) |
 | Build data | `python3 scripts/build_data.py` |
+| Fill contacts by hand | `python3 scripts/manual_ui.py --open` (dev-only; http://127.0.0.1:8770) |
 | Diagnose Panorama Firm | read `data/pf_review.md`; `python3 scripts/pf_screenshot.py --url …` (dev-only) |
 | Run all tests | `node --test tests/*.test.js` and `python3 -m unittest discover -s tests -p 'test_*.py'` |
 | Run Python tests | `python3 -m unittest discover -s tests -p 'test_*.py'` |
@@ -290,3 +293,14 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
   remaining permitted, key-free source. The marker keeps repeat runs cheap.
 - Rejected: re-querying Panorama Firm for the gaps (expensive, and already exhausted); leaving
   the gaps untried.
+
+### D-017 (2026-10-15): Manual contacts live in their own file and win over scraped ones
+- Ticket: T-0013
+- Decision: hand-entered phone/website are kept in `data/manual_contacts.json` (id ->
+  {phone, website}), applied by `build_data.py --manual` with priority over scraped values and
+  `src: "manual"`. A dev-only tool (`scripts/manual_ui.py`) writes that file.
+- Why: some stations are on no permitted source; a human can fill them, and keeping manual
+  values separate makes them auditable and trivially reversible, and avoids a scraper re-run
+  overwriting them.
+- Rejected: writing manual values straight into the scraped cache (hard to tell apart);
+  editing `stations.json` by hand (it is generated).

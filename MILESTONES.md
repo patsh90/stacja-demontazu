@@ -71,6 +71,7 @@
 - [x] T-0008: Run Panorama Firm across the register and commit the contact cache
 - [ ] T-0011: Fill missing contacts from OpenStreetMap
 - [ ] T-0012: Spike Google Places on the hardest addresses
+- [x] T-0013: Manual contact-entry tool
 
 ## M3: The opening-hours question is closed
 

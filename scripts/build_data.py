@@ -253,7 +253,19 @@ def contact_id(record):
     return hashlib.sha1(normalize(record.get("name")).encode("utf-8")).hexdigest()[:12]
 
 
-def to_row(record, cache, use_network, report, user_agent, contacts):
+def merge_contact(manual, record, contacts):
+    """Manual values win over the record and the scraped cache. Returns
+    (phone, website, src)."""
+    manual = manual or {}
+    phone = normalize_phone(manual.get("phone") or record.get("phone")
+                            or contacts.get("phone"))
+    website = normalize_website(manual.get("website") or record.get("website")
+                                or contacts.get("website"))
+    src = "manual" if (manual.get("phone") or manual.get("website")) else (record.get("src") or "bdo")
+    return phone, website, src
+
+
+def to_row(record, cache, use_network, report, user_agent, contacts, manual=None):
     """Returns a stations.json row or None (record skipped)."""
     name = clean_value(record.get("name"))
     if not name:
@@ -282,14 +294,15 @@ def to_row(record, cache, use_network, report, user_agent, contacts):
         return None  # not geocodable -> cannot place on the map, skip
 
     key = address_key(fields)
+    phone, website, src = merge_contact(manual, record, contacts)
     return [
         stable_id(record.get("registration_number"), name, key),
         round(lat, 5), round(lng, 5), woj, name,
         fields.get("street"), fields.get("postcode"), fields.get("city"),
-        normalize_phone(record.get("phone") or contacts.get("phone")),
+        phone,
         validate_hours(record.get("hours")),
-        record.get("src") or "bdo",
-        normalize_website(record.get("website") or contacts.get("website")),
+        src,
+        website,
     ]
 
 
@@ -366,6 +379,8 @@ def main(argv=None):
     parser.add_argument("--cache", default="data/geocode_cache.json")
     parser.add_argument("--contacts", default="data/contact_cache.json",
                         help="phone/website cache written by enrich_contacts.py")
+    parser.add_argument("--manual", default="data/manual_contacts.json",
+                        help="hand-entered contacts (scripts/manual_ui.py); win over scraped")
     parser.add_argument("--no-geocode", action="store_true", help="use the cache only, no network")
     parser.add_argument("--user-agent",
                         default="stacje-demontazu-pojazdow/0.1 (admin@stacjedemontazu.pl)",
@@ -377,6 +392,9 @@ def main(argv=None):
     contacts_path = Path(args.contacts)
     contacts = (json.loads(contacts_path.read_text(encoding="utf-8"))
                 if contacts_path.exists() else {})
+    manual_path = Path(args.manual)
+    manual = (json.loads(manual_path.read_text(encoding="utf-8"))
+              if manual_path.exists() else {})
 
     sources = collect_sources(args)
     if not sources:
@@ -402,7 +420,8 @@ def main(argv=None):
     for record in records:
         report["records_read"] += 1
         row = to_row(record, cache, args.no_geocode is False, report, args.user_agent,
-                     contacts.get(contact_id(record)) or {})
+                     contacts.get(contact_id(record)) or {},
+                     manual.get(contact_id(record)) or {})
         progress.update(f"geo {report['net_geocodes']} net, {report['cache_hits']} cached")
         if row is None:
             report["records_skipped"] += 1
