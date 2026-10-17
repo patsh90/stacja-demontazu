@@ -145,7 +145,8 @@ PAGE = """<!doctype html>
   .card { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:.7rem .8rem; }
   .card__head { display:flex; gap:.6rem; align-items:baseline; flex-wrap:wrap; }
   .id { font-family:ui-monospace, monospace; color:var(--muted); font-size:.85rem; }
-  .name { font-weight:600; }
+  .name { font-weight:600; color:#111; text-decoration:none; border-bottom:1px dotted #b5b5b5; }
+  .name:hover { border-bottom-color:var(--accent); }
   .addr { color:var(--muted); font-size:.9rem; margin:.15rem 0 .5rem; }
   .badges span { font-size:.8rem; padding:.05rem .45rem; border-radius:999px; margin-right:.3rem; }
   .ok { background:#e2f1e9; color:var(--accent); }
@@ -248,8 +249,13 @@ function card(item) {
   const id = document.createElement('span');
   id.className = 'id';
   id.textContent = item.id;
-  const name = document.createElement('span');
+  const name = document.createElement('a');
   name.className = 'name';
+  name.target = '_blank';
+  name.rel = 'noopener';
+  name.title = 'Szukaj w Google';
+  name.href = 'https://www.google.com/search?q=' +
+              encodeURIComponent(`${item.name} ${item.city}`.trim());
   name.textContent = item.name;
   const badges = document.createElement('span');
   badges.className = 'badges';
