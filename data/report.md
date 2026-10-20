@@ -1,4 +1,4 @@
-# Data report (2026-10-15)
+# Data report (2026-10-20)
 
 Records read: 842, kept: 662, skipped: 171, deduped: 9.
 
@@ -19,8 +19,8 @@ Records read: 842, kept: 662, skipped: 171, deduped: 9.
 - Warmińsko-Mazurskie: 26
 - Wielkopolskie: 96
 - Zachodniopomorskie: 16
-- no phone: 339
-- no website: 543
+- no phone: 338
+- no website: 542
 
 ## Missing locality
 - "EURO-GROUP" S.C. Zbigniew Wilk, Bożena Hebda, Edyta Wilk
