@@ -56,7 +56,7 @@ def main(argv=None):
     out_path = out_dir / "stations.csv"
 
     with out_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
+        writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(HEADER)
         for row in data.get("s", []):
             row = list(row) + [None] * 12
