@@ -76,6 +76,7 @@
 - [x] T-0015: Prefill weekday hours in the manual tool
 - [x] T-0016: Open a Google search from the firm name
 - [x] T-0017: Export the dataset for external refinement
+- [ ] T-0018: Fill missing contacts from CEIDG and REGON (code ready; run pending a token)
 
 ## M3: The opening-hours question is closed
 

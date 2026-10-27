@@ -263,5 +263,57 @@ class MergeHoursTest(unittest.TestCase):
         self.assertIsNone(b.merge_hours({}, {}))
 
 
+class RegisterContactsTest(unittest.TestCase):
+    def setUp(self):
+        self._ceidg = e.ceidg_lookup
+        self._regon = e.regon_lookup
+
+    def tearDown(self):
+        e.ceidg_lookup = self._ceidg
+        e.regon_lookup = self._regon
+
+    def test_ceidg_returns_a_contact(self):
+        e.ceidg_lookup = lambda nip, token: {"phone": "111", "src": "ceidg"}
+        result, answered = e.register_contacts({"nip": "123"}, True, False, "t", "", {})
+        self.assertEqual(result.get("phone"), "111")
+        self.assertTrue(answered)
+
+    def test_no_reply_is_not_answered(self):
+        e.ceidg_lookup = lambda nip, token: None
+        result, answered = e.register_contacts({"nip": "123"}, True, False, "t", "", {})
+        self.assertEqual(result, {})
+        self.assertFalse(answered)
+
+    def test_regon_fills_when_ceidg_empty(self):
+        e.ceidg_lookup = lambda nip, token: {}
+        e.regon_lookup = lambda nip, key: {"website": "https://a.pl", "src": "regon"}
+        result, answered = e.register_contacts({"nip": "123"}, True, True, "t", "k", {})
+        self.assertEqual(result.get("website"), "https://a.pl")
+        self.assertTrue(answered)
+
+    def test_memo_hit_skips_the_call(self):
+        calls = {"n": 0}
+
+        def fake(nip, token):
+            calls["n"] += 1
+            return {}
+
+        e.ceidg_lookup = fake
+        memo = {}
+        e.register_contacts({"nip": "123"}, True, False, "t", "", memo)
+        e.register_contacts({"nip": "123"}, True, False, "t", "", memo)
+        self.assertEqual(calls["n"], 1)
+
+    def test_no_nip_is_not_answered(self):
+        self.assertEqual(e.register_contacts({}, True, False, "t", "", {}), ({}, False))
+
+
+class NeedsRegisterFillTest(unittest.TestCase):
+    def test_true_without_contact_unless_checked(self):
+        self.assertTrue(e.needs_register_fill({}))
+        self.assertFalse(e.needs_register_fill({"phone": "1"}))
+        self.assertFalse(e.needs_register_fill({"_reg_checked": True}))
+
+
 if __name__ == "__main__":
     unittest.main()

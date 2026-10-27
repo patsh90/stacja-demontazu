@@ -155,23 +155,35 @@ def _soap(action, body, session=None):
     return http_post(REGON_URL, envelope, headers, raw=True).decode("utf-8", "replace")
 
 
+_REGON = {"sid": "", "key": ""}
+
+
+def regon_session(key):
+    """Log in once and reuse the session id (BIR1.1 allows one session per key)."""
+    if _REGON["sid"] and _REGON["key"] == key:
+        return _REGON["sid"]
+    login = _soap("Zaloguj", "<ns:Zaloguj><ns:pKluczUzytkownika>"
+                  f"{key}</ns:pKluczUzytkownika></ns:Zaloguj>")
+    match = re.search(r"<ZalogujResult>([^<]*)</ZalogujResult>", login)
+    sid = match.group(1).strip() if match else ""
+    _REGON.update(sid=sid, key=key)
+    return sid
+
+
 def regon_lookup(nip, key):
     """{phone, website, email, src} or {}; None when the request failed."""
     try:
-        login = _soap("Zaloguj", "<ns:Zaloguj><ns:pKluczUzytkownika>"
-                      f"{key}</ns:pKluczUzytkownika></ns:Zaloguj>")
-        match = re.search(r"<ZalogujResult>([^<]*)</ZalogujResult>", login)
-        session = match.group(1).strip() if match else ""
+        session = regon_session(key)
         if not session:
-            print(f"  REGON login failed (check --regon-key)", file=sys.stderr)
+            print("  REGON login failed (check --regon-key)", file=sys.stderr)
             return None
         result = _soap(
             "DaneSzukajPodmioty",
             "<ns:DaneSzukajPodmioty><ns:pParametryWyszukiwania>"
             f"<ns:Nip>{nip}</ns:Nip></ns:pParametryWyszukiwania></ns:DaneSzukajPodmioty>",
             session=session)
-        _soap("Wyloguj", f"<ns:Wyloguj><ns:pIdSesji>{session}</ns:pIdSesji></ns:Wyloguj>")
     except (HTTPError, URLError) as error:
+        _REGON["sid"] = ""  # force a fresh login next time
         print(f"  REGON error for {nip}: {error}", file=sys.stderr)
         return None
 
@@ -584,18 +596,46 @@ def needs_osm_fill(contacts):
             and not contacts.get("_osm_checked"))
 
 
+def needs_register_fill(contacts):
+    """True when a cached record still has no contact and the registers were not tried."""
+    contacts = contacts or {}
+    return (not (contacts.get("phone") or contacts.get("website"))
+            and not contacts.get("_reg_checked"))
+
+
+def register_contacts(record, use_ceidg, use_regon, ceidg_token, regon_key, nip_memo):
+    """CEIDG then REGON for the record's NIP. Returns (result, answered):
+    result is {phone, website, email, src}; answered is True when a register
+    replied (even with no contact), False when every enabled one failed."""
+    nip = str(record.get("nip") or "").strip()
+    if not nip:
+        return {}, False
+    if nip in nip_memo:
+        return nip_memo[nip], True
+    result = {}
+    answered = False
+    if use_ceidg:
+        ceidg = ceidg_lookup(nip, ceidg_token)
+        answered = answered or ceidg is not None
+        if ceidg:
+            result.update({k: v for k, v in ceidg.items() if v})
+    if use_regon and not (result.get("phone") or result.get("website")):
+        regon = regon_lookup(nip, regon_key)
+        answered = answered or regon is not None
+        if regon:
+            merge_missing(result, regon, "phone", "website", "email", "src")
+    nip_memo[nip] = result
+    return result, answered
+
+
 def lookup_contacts(record, args, use_ceidg, use_regon, use_pf, use_osm, geocodes, nip_memo,
                     diag=None):
     contacts = {}
     nip = str(record.get("nip") or "").strip()
     if nip and (use_ceidg or use_regon):
-        if nip not in nip_memo:
-            result = ceidg_lookup(nip, args.ceidg_token) or {} if use_ceidg else {}
-            if use_regon and not (result.get("phone") or result.get("website")):
-                merge_missing(result, regon_lookup(nip, args.regon_key) or {},
-                              "phone", "website", "email", "src")
-            nip_memo[nip] = result
-        contacts.update(nip_memo[nip])
+        result, _ = register_contacts(record, use_ceidg, use_regon,
+                                      args.ceidg_token, args.regon_key, nip_memo)
+        contacts.update(result)
 
     fields = None
     if (use_pf or use_osm) and not (contacts.get("phone") and contacts.get("website")):
@@ -647,6 +687,8 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--fill-osm", action="store_true",
                         help="only fill missing contacts from OpenStreetMap (no Panorama Firm)")
+    parser.add_argument("--fill-registers", action="store_true",
+                        help="only fill missing contacts from CEIDG/REGON (needs a token/key)")
     parser.add_argument("--checkpoint", type=int, default=25,
                         help="write the cache every N records, so a stop can resume")
     parser.add_argument("--min-delay", type=float, default=0.3)
@@ -660,6 +702,9 @@ def main(argv=None):
     if args.fill_osm:  # a fill pass: OSM only, never re-query Panorama Firm
         use_ceidg = use_regon = use_pf = False
         use_osm = True
+    if args.fill_registers:  # a fill pass: CEIDG/REGON only
+        use_pf = False
+        use_osm = False
     if not (use_ceidg or use_regon or use_osm or use_pf):
         print("No source enabled: pass --ceidg-token / --regon-key, or keep OSM on.")
         return 1
@@ -732,6 +777,19 @@ def main(argv=None):
                     found += 1
             time.sleep(random.uniform(args.min_delay, args.max_delay))
 
+        if args.fill_registers and needs_register_fill(contacts):
+            contacts = dict(contacts or {})
+            result, answered = register_contacts(record, use_ceidg, use_regon,
+                                                 args.ceidg_token, args.regon_key, nip_memo)
+            if result:
+                merge_missing(contacts, result, "phone", "website", "email", "src")
+            if answered:  # a register replied: safe to mark, even with no contact
+                contacts["_reg_checked"] = True
+                cache[key] = contacts
+                if contacts.get("phone") or contacts.get("website"):
+                    found += 1
+            time.sleep(random.uniform(args.min_delay, args.max_delay))
+
         merge_missing(contacts, have, "phone", "website")  # manual values win
         for field in ("phone", "website"):
             value = contacts.get(field)
@@ -743,6 +801,12 @@ def main(argv=None):
         if args.checkpoint and processed % args.checkpoint == 0:
             write_cache(cache_path, cache)  # keep progress on a stop
     progress.finish()
+    if _REGON["sid"]:  # close the shared session politely
+        try:
+            _soap("Wyloguj", f"<ns:Wyloguj><ns:pIdSesji>{_REGON['sid']}</ns:pIdSesji></ns:Wyloguj>")
+        except OSError:
+            pass
+        _REGON["sid"] = ""
     if diagnostics:
         diagnostics.write_review()
         print(f"Panorama Firm review: {len(diagnostics.rows)} cases -> {args.review}")

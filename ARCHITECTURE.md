@@ -294,6 +294,16 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 - Rejected: re-querying Panorama Firm for the gaps (expensive, and already exhausted); leaving
   the gaps untried.
 
+### D-018 (2026-10-27): Official registers are filled by their own pass, keyed once per NIP
+- Ticket: T-0018
+- Decision: a `--fill-registers` run queries CEIDG then REGON for every record that still has
+  no contact, marks it `_reg_checked`, and never re-queries Panorama Firm or OSM. REGON reuses a
+  single BIR1.1 session for the whole run.
+- Why: the cache short-circuits the main loop, so without a dedicated pass a CEIDG token would be
+  ignored; and a login per NIP would hammer REGON.
+- Rejected: wiping the cache to re-run everything (re-queries Panorama Firm); one REGON session
+  per NIP (wasteful).
+
 ### D-017 (2026-10-15): Manual contacts live in their own file and win over scraped ones
 - Ticket: T-0013
 - Decision: hand-entered phone/website/opening-hours are kept in `data/manual_contacts.json`

@@ -100,6 +100,21 @@ from the review file) to a PNG with a headless Chrome/Chromium; the pipeline nev
 Requests retry the site's occasional anti-bot challenge and transient HTTP errors (a few
 jittered attempts), so a lookup only fails after several tries.
 
+### Fill gaps from the official registers
+
+Records that still have no contact are filled from CEIDG and REGON (both keyed by NIP, which
+every record has):
+
+```bash
+export CEIDG_TOKEN=...   # free token: dane.biznes.gov.pl/api
+export REGON_KEY=...     # free key:  api.stat.gov.pl (usługa BIR1.1)
+uv run --no-project python3 scripts/enrich_contacts.py --fill-registers
+uv run --no-project python3 scripts/build_data.py --no-geocode
+```
+
+`--fill-registers` touches only records with no phone and no website, marks them
+`_reg_checked`, and never re-queries Panorama Firm or OSM.
+
 ## Fill contacts by hand
 
 Some stations are on no permitted source. Fill them by hand in a small local tool:
