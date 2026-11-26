@@ -111,14 +111,15 @@
 - **Makes obsolete:** running the project locally — anyone can use it.
 - **Riskiest assumption tested:** that everything works from a static subpath with no
   server, and that the shipped data is the real data.
-- **Exit criteria:** the site is reachable at `https://<user>.github.io/<repo>/`; the
-  list renders and the map loads on demand with no 404s under the subpath; with the map
+- Pulled ahead of M4 at the user's request (2026-11-26); M4 stays open.
+- **Exit criteria:** the site is reachable at `https://patsh90.github.io/stacja-demontazu/`;
+  the list renders and the map loads on demand with no 404s under the subpath; with the map
   never opened there is no request to `leaflet.js` or a tile server; README records the
   URL; the local checklist passes at 360/390/768/1280 px in light and dark.
 
 **Tickets**
 
-<!-- Drafted when M4 is finished. -->
+- [ ] T-0021: Prepare the site for GitHub Pages and publish it
 
 ## Parking lot
 

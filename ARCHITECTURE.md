@@ -42,7 +42,8 @@ Publication is still to come.
 
 - Will be published on GitHub Pages from the `main` branch root in M5; until then it
   runs locally (`python3 -m http.server`). Every URL is relative so the site works
-  under a project subpath (`/<repo>/`). No server-side code.
+  under a project subpath (`/<repo>/`). No server-side code. Published at
+  `https://patsh90.github.io/stacja-demontazu/` (D-020).
 - Vanilla HTML/CSS/JS (ES modules). No framework, bundler, TypeScript, CSS
   preprocessor or npm runtime dependency. The only third-party library is Leaflet
   1.9.4, self-hosted in `vendor/leaflet/`.
@@ -162,7 +163,8 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
 
 ## Open questions
 
-- What is the GitHub Pages repository name and URL? (M5)
+- ~~What is the GitHub Pages repository name and URL? (M5)~~
+  `patsh90/stacja-demontazu` → https://patsh90.github.io/stacja-demontazu/ (2026-11-26).
 - Is `v: 1` compatibility in `toStation()` still needed? Every row is `v: 2` today.
 
 ## Decision log
@@ -330,3 +332,14 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
   sourcing hours from forbidden directories (unchanged); per-entry provenance marks in
   the data (the data contract has no field for it; the hand-back is trusted as manual).
 - Replaces: D-006 (the hiding is lifted; its never-invent-data rule stands).
+
+### D-020 (2026-11-26): Publish with branch-based GitHub Pages, no CI
+- Ticket: T-0021
+- Decision: the site deploys from the `main` branch root of the public repository
+  `patsh90/stacja-demontazu` (Pages "deploy from a branch", `/` path); a `.nojekyll`
+  file disables Jekyll processing. No GitHub Actions workflow.
+- Why: the site is a static root with no build step, so the branch source is one
+  setting and zero moving parts; every push to `main` redeploys. A public repository is
+  required for free Pages.
+- Rejected: a Pages Actions workflow (a CI file to maintain for a build that does not
+  exist); a private repository (Pages needs a paid plan); a custom domain (nobody asked).

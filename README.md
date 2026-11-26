@@ -3,7 +3,8 @@
 Static directory and map of authorized vehicle dismantling stations in Poland.
 Plain HTML/CSS/JS, no frameworks, no build step. UI text is Polish; code and docs are English.
 
-Live site: GitHub Pages from the `main` branch root (works under `/<repo-name>/`, all URLs relative).
+Live site: https://patsh90.github.io/stacja-demontazu/ — GitHub Pages from the `main`
+branch root (all URLs relative, so it works under the `/<repo-name>/` subpath).
 
 ## Structure
 
@@ -166,6 +167,18 @@ they are `null` / `"bdo"`.
 
 ## Deploy
 
-Push to `main`; GitHub Pages serves the repository root. Because the site can live
-under a project subpath, all asset and data URLs are relative (`data/stations.json`,
-`vendor/leaflet/…`, `css/style.css`, `js/main.js`).
+The site is published on GitHub Pages from the `main` branch root:
+**https://patsh90.github.io/stacja-demontazu/**
+
+How it is set up (GitHub CLI, authenticated as `patsh90`):
+
+```bash
+gh repo create stacja-demontazu --public --source=. --remote=origin --push
+gh api -X POST repos/patsh90/stacja-demontazu/pages \
+    -f "source[branch]=main" -f "source[path]=/"
+```
+
+The repository carries a `.nojekyll` so Pages serves the files as-is. Because the site
+lives under the `/<repo-name>/` subpath, all asset and data URLs are relative
+(`data/stations.json`, `vendor/leaflet/…`, `css/style.css`, `js/main.js`). A push to
+`main` redeploys automatically.
