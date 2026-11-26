@@ -77,6 +77,7 @@
 - [x] T-0016: Open a Google search from the firm name
 - [x] T-0017: Export the dataset for external refinement
 - [ ] T-0018: Fill missing contacts from CEIDG and REGON (code ready; run pending a token)
+- [x] T-0019: Import the refined contacts (final.json) into the shipped data
 
 ## M3: The opening-hours question is closed
 
