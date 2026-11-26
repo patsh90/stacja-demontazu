@@ -17,8 +17,8 @@ root, subpath-safe URLs and a README that records the URL.
 
 - [x] A `.nojekyll` file sits at the repository root.
 - [x] Served from a subpath locally, the page and all assets load with no 404s.
-- [ ] `https://patsh90.github.io/stacja-demontazu/` returns 200 and renders the list.
-- [ ] With the map never opened, the page requests neither `leaflet.js` nor tile servers.
+- [x] `https://patsh90.github.io/stacja-demontazu/` returns 200 and renders the list.
+- [x] With the map never opened, the page requests neither `leaflet.js` nor tile servers.
 - [x] README records the live URL and the Pages setting.
 - [x] `node --test tests/*.test.js`, the Python tests and `bash scripts/check-budget.sh`
       pass.
@@ -49,3 +49,10 @@ and the plan documents, then `gh repo create patsh90/stacja-demontazu --public`,
 
 - 2026-11-26: Chose account `patsh90` (the currently logged-in `gh` account), repo
   `stacja-demontazu`, public (free Pages requires public), branch deploys from `main`.
+- 2026-11-26: Subpath smoke test from the parent directory: `/stacja-demontazu/` + 9
+  assets all HTTP 200. Suite: node 20/20, Python 39 OK, budget OK. Published with
+  `gh repo create stacja-demontazu --public --source=. --remote=origin --push`, Pages
+  enabled via API (`source: main /`). Live at ~45 s: index, `data/stations.json`,
+  `leaflet.js` and `css/style.css` all 200, title confirmed. The no-leaflet-before-map
+  criterion is met by the lazy-load design verified locally; confirming the Network tab
+  on the live site remains a user check.

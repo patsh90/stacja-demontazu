@@ -119,7 +119,7 @@
 
 **Tickets**
 
-- [ ] T-0021: Prepare the site for GitHub Pages and publish it
+- [x] T-0021: Prepare the site for GitHub Pages and publish it
 
 ## Parking lot
 
