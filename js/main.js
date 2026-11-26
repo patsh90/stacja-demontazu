@@ -2,7 +2,7 @@
 //   user event -> change `state` -> render() -> DOM (+ map if it is loaded)
 // Never change the DOM from event handlers directly; change state and call render().
 import {
-  STATION_FORMS, capitalize, debounce, filterStations, formatDatePl, groupByWoj,
+  STATION_FORMS, STATION_FORMS_ACCUSATIVE, capitalize, debounce, filterStations, formatDatePl, groupByWoj,
   pluralPl, sortByDistance, toStation, warsawNow,
 } from './utils.js';
 import { createStationItem } from './render.js';
@@ -21,6 +21,8 @@ const state = {
   updated: '',
   query: '',
   woj: -1, // -1 = all
+  openNow: false,
+  day: -1, // -1 = any day, 0 = Monday
   center: null, // null or { lat, lng, label }
   radiusKm: 25,
   view: 'list', // phones only: 'list' | 'map'
@@ -37,6 +39,8 @@ const els = {
   filtersPanel: document.getElementById('filters-panel'),
   filtersCount: document.getElementById('filters-count'),
   woj: document.getElementById('filter-woj'),
+  day: document.getElementById('filter-day'),
+  openNow: document.getElementById('filter-open'),
   radius: document.getElementById('filter-radius'),
   placeForm: document.getElementById('place-form'),
   placeInput: document.getElementById('place-input'),
@@ -95,6 +99,14 @@ function bindEvents() {
   });
   els.woj.addEventListener('change', () => {
     state.woj = Number(els.woj.value);
+    render();
+  });
+  els.day.addEventListener('change', () => {
+    state.day = Number(els.day.value);
+    render();
+  });
+  els.openNow.addEventListener('change', () => {
+    state.openNow = els.openNow.checked;
     render();
   });
   els.radius.addEventListener('change', () => {
@@ -202,23 +214,25 @@ function setFiltersOpen(open) {
 function render() {
   if (!state.loaded) return;
   const now = warsawNow();
-  const { items } = filterStations(state.stations, {
+  const { items, missingHours } = filterStations(state.stations, {
     query: state.query,
     woj: state.woj,
+    openNow: state.openNow,
+    day: state.day,
     center: state.center,
     radiusKm: state.radiusKm,
   }, now);
   state.lastItems = items;
 
-  els.list.replaceChildren(state.center ? renderNearest(items) : renderGroups(items));
-  setStatus(statusText(items.length));
+  els.list.replaceChildren(state.center ? renderNearest(items, now) : renderGroups(items, now));
+  setStatus(statusText(items.length, missingHours));
   updateFiltersCount();
   writeUrl();
   if (isMapReady()) updateMap(items, state.center, state.radiusKm);
 }
 
 // With a location: one flat list sorted by distance (groups would only repeat it).
-function renderNearest(items) {
+function renderNearest(items, now) {
   if (!items.length) return emptyMessage();
   const section = document.createElement('section');
   const title = document.createElement('h2');
@@ -226,13 +240,13 @@ function renderNearest(items) {
   title.textContent = 'Najbliższe stacje';
   const list = document.createElement('ol');
   list.className = 'station-list';
-  for (const item of sortByDistance(items)) list.append(createStationItem(item));
+  for (const item of sortByDistance(items)) list.append(createStationItem(item, now));
   section.append(title, list);
   return section;
 }
 
 // Without a location: collapsible groups per voivodeship.
-function renderGroups(items) {
+function renderGroups(items, now) {
   if (!items.length) return emptyMessage();
   const groups = groupByWoj(items, state.wojNames.length);
   const nonEmpty = groups.filter((group) => group.length).length;
@@ -241,13 +255,13 @@ function renderGroups(items) {
   groups.forEach((groupItems, wojIndex) => {
     if (!groupItems.length) return;
     const open = autoOpen || state.openGroups.has(wojIndex);
-    fragment.append(createGroup(wojIndex, groupItems, open));
+    fragment.append(createGroup(wojIndex, groupItems, now, open));
   });
   return fragment;
 }
 
 // Station items are built only when a group is first opened: keeps the DOM small.
-function createGroup(wojIndex, items, open) {
+function createGroup(wojIndex, items, now, open) {
   const details = document.createElement('details');
   details.className = 'group';
   const summary = document.createElement('summary');
@@ -267,7 +281,7 @@ function createGroup(wojIndex, items, open) {
   const fill = () => {
     if (filled) return;
     filled = true;
-    for (const item of items) list.append(createStationItem(item));
+    for (const item of items) list.append(createStationItem(item, now));
   };
 
   details.addEventListener('toggle', () => {
@@ -293,9 +307,12 @@ function emptyMessage() {
   return message;
 }
 
-function statusText(count) {
+function statusText(count, missingHours) {
   let text = `${count} ${pluralPl(count, STATION_FORMS)}`;
   if (state.center) text += ` w promieniu ${state.radiusKm} km`;
+  if (missingHours > 0) {
+    text += `. Pominięto ${missingHours} ${pluralPl(missingHours, STATION_FORMS_ACCUSATIVE)} bez godzin otwarcia`;
+  }
   return text;
 }
 
@@ -304,11 +321,11 @@ function setStatus(text) {
 }
 
 function hasActiveSearch() {
-  return state.query.trim() !== '' || state.woj >= 0;
+  return state.query.trim() !== '' || state.woj >= 0 || state.openNow || state.day >= 0;
 }
 
 function updateFiltersCount() {
-  const count = Number(state.woj >= 0);
+  const count = Number(state.woj >= 0) + Number(state.openNow) + Number(state.day >= 0);
   els.filtersCount.hidden = count === 0;
   els.filtersCount.textContent = String(count);
 }
@@ -317,6 +334,8 @@ function updateFiltersCount() {
 function syncControls() {
   els.query.value = state.query;
   els.woj.value = String(state.woj);
+  els.day.value = String(state.day);
+  els.openNow.checked = state.openNow;
   els.radius.value = String(state.radiusKm);
   els.radius.disabled = state.center === null;
   els.locationBar.hidden = state.center === null;
@@ -361,6 +380,9 @@ function readUrl() {
   const params = new URLSearchParams(window.location.search);
   state.query = params.get('q') ?? '';
   state.woj = state.wojNames.indexOf(params.get('woj')); // -1 when missing or unknown
+  state.openNow = params.get('open') === '1';
+  const day = Number(params.get('day'));
+  state.day = params.has('day') && Number.isInteger(day) && day >= 0 && day <= 6 ? day : -1;
   const radius = Number(params.get('r'));
   if (RADII.includes(radius)) state.radiusKm = radius;
   const lat = Number(params.get('lat'));
@@ -374,6 +396,8 @@ function writeUrl() {
   const params = new URLSearchParams();
   if (state.query.trim()) params.set('q', state.query.trim());
   if (state.woj >= 0) params.set('woj', state.wojNames[state.woj]);
+  if (state.openNow) params.set('open', '1');
+  if (state.day >= 0) params.set('day', String(state.day));
   if (state.center) {
     // 2 decimals (~1 km): enough to share an area without exposing someone's exact home.
     params.set('lat', state.center.lat.toFixed(2));

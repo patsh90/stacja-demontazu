@@ -16,6 +16,8 @@
   --accent: #1d6b45;        /* recycling green: primary actions, "open" */
   --accent-ink: #ffffff;
   --accent-soft: #e2f1e9;
+  --closed: #8b3a2b;
+  --closed-soft: #f8e7e3;
   --link: #1d5fa8;
   --focus: #1f5fbf;
   --hover: #eef2f0;
@@ -42,6 +44,8 @@
     --accent: #5cc08c;
     --accent-ink: #0f1512;
     --accent-soft: #1d3327;
+    --closed: #f0a393;
+    --closed-soft: #3a211c;
     --link: #8ab8f0;
     --focus: #8ab8f0;
     --hover: #1f2a24;
@@ -416,7 +420,25 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-.station__address {
+.badge {
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.badge--open {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge--closed {
+  background: var(--closed-soft);
+  color: var(--closed);
+}
+
+.station__address,
+.station__hours-missing {
   color: var(--muted);
 }
 
@@ -425,6 +447,28 @@ select {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-1);
+}
+
+.station__hours summary {
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.hours-table {
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.hours-table th,
+.hours-table td {
+  padding: 0.125rem var(--space-4) 0.125rem 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.hours-table .is-today th,
+.hours-table .is-today td {
+  font-weight: 700;
 }
 
 .empty {

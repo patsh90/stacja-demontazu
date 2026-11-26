@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stacje demontażu pojazdów – mapa i lista</title>
-  <meta name="description" content="Autoryzowane stacje demontażu pojazdów w Polsce: wyszukiwarka, telefony i najbliższe stacje na mapie.">
+  <meta name="description" content="Autoryzowane stacje demontażu pojazdów w Polsce: wyszukiwarka, godziny otwarcia, telefony i najbliższe stacje na mapie.">
   <meta name="theme-color" content="#1d6b45">
   <link rel="icon" href="data:,"><!-- no favicon request; replace with a real icon file if you add one -->
   <link rel="stylesheet" href="css/style.css">
@@ -41,6 +41,21 @@
               <option value="-1">Wszystkie</option>
             </select>
           </label>
+          <label class="field">Otwarte w
+            <select class="input" id="filter-day">
+              <option value="-1">Dowolny dzień</option>
+              <option value="0">Poniedziałek</option>
+              <option value="1">Wtorek</option>
+              <option value="2">Środa</option>
+              <option value="3">Czwartek</option>
+              <option value="4">Piątek</option>
+              <option value="5">Sobota</option>
+              <option value="6">Niedziela</option>
+            </select>
+          </label>
+          <label class="check">
+            <input id="filter-open" type="checkbox"> Otwarte teraz
+          </label>
           <label class="field">Promień
             <select class="input" id="filter-radius" disabled>
               <option value="10">10 km</option>
@@ -69,8 +84,8 @@
       <main class="results" id="results">
         <div id="results-list"></div>
         <footer class="footer">
-          <p>Dane: stan na <time id="data-updated"></time>. Źródło: rejestr BDO.
-             Przed wizytą zadzwoń i potwierdź dane.</p>
+          <p>Dane: stan na <time id="data-updated"></time>. Źródła: rejestr BDO i strony stacji.
+             Przed wizytą zadzwoń i potwierdź godziny.</p>
         </footer>
       </main>
     </div>
@@ -85,6 +100,7 @@
       <h3 class="station__name"></h3>
       <p class="station__meta">
         <span class="station__distance"></span>
+        <span class="badge" hidden></span>
       </p>
       <p class="station__address"></p>
       <div class="station__actions">
@@ -93,6 +109,10 @@
         <a class="btn station__nav" target="_blank" rel="noopener">Nawiguj</a>
         <button class="btn" type="button" data-action="show-on-map">Na mapie</button>
       </div>
+      <details class="station__hours">
+        <summary></summary>
+        <table class="hours-table"><tbody></tbody></table>
+      </details>
     </li>
   </template>
 </body>

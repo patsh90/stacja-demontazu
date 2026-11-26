@@ -38,7 +38,9 @@ The page never scrolls as a whole. The header stays at the top, and only the lis
 │ [Nazwa, miasto, telefon ][Blisko mnie]│  search + primary action
 │ [Filtry ①]        [Lista|Mapa]│  filters toggle + view switch
 │ ┌ filters panel (hidden) ──┐ │
-│ │ Województwo  │ Promień   │ │  2 columns
+│ │ Województwo  │ Otwarte w │ │  2 columns
+│ │ [x] Otwarte teraz        │ │
+│ │ Promień                  │ │
 │ │ Miejscowość [    ][Ustaw]│ │  full width
 │ └──────────────────────────┘ │
 │ Twoja lokalizacja  Wyczyść   │  only when a location is set
@@ -88,7 +90,8 @@ show the fallback message (see Copy) and keep everything else working.
 
 **Filters panel**: a disclosure button with `aria-expanded`. It is closed by default on phones
 and open by default on desktop. The count badge on the button shows the number of active
-filters (currently just the voivodeship). "Promień" is disabled until a location is set.
+filters (voivodeship, "Otwarte teraz", "Otwarte w"). "Promień" is disabled until a location
+is set.
 
 **Location bar**: shows where distances are measured from ("Twoja lokalizacja",
 "Punkt na mapie", the typed city name, or "Punkt z linku") and a "Wyczyść" link-style button.
@@ -100,13 +103,14 @@ Groups open automatically when only one group has results, or when a search or f
 
 **Station item**: in this order:
 1. name (`h3`)
-2. meta row: distance (only with a location)
+2. meta row: distance (only with a location) and the open/closed badge (only when hours
+   are known; text, never colour alone)
 3. address
-4. actions: phone (only when known; the number is the button text), "Strona" (only when a
+4. hours: a `<details>` summarised "Dziś: 8:00–16:00" (or "Dziś: nieczynne"), opening to a
+   seven-row table, Monday first, with today bold and labelled "(dziś)"; when hours are
+   unknown, plain text "Godziny otwarcia: brak danych" instead
+5. actions: phone (only when known; the number is the button text), "Strona" (only when a
    website is known), "Nawiguj", "Na mapie"
-
-Opening hours are not shown: the register publishes none and no permitted source was found
-(ARCHITECTURE.md D-006).
 
 **Map**: circle markers in the accent colour with a white outline. The user's point and radius
 circle are drawn in the focus blue. Popup: name, address, "Nawiguj". Clicking the map sets the
@@ -138,6 +142,10 @@ exactly what happens. No exclamation marks, no apologies ("Przepraszamy"), no ma
 | view switch | Lista / Mapa |
 | voivodeship select default | Wszystkie |
 | radius label | Promień |
+| open-now filter | Otwarte teraz |
+| open-on-day filter | Otwarte w / Dowolny dzień |
+| open badge | Otwarte teraz / Zamknięte |
+| hours summary / missing | Dziś: {8:00–16:00 lub nieczynne} / Godziny otwarcia: brak danych |
 | place field label / button | Miejscowość lub kod pocztowy / Ustaw |
 | clear location | Wyczyść |
 | nearest list heading | Najbliższe stacje |
@@ -166,7 +174,9 @@ Run this at 360, 390, 768, and 1280 px wide (dev tools device toolbar), in light
 1. No sideways scrolling at any width, with filters open and closed.
 2. The search placeholder is readable at 360 px.
 3. Typing "lodz" finds stations in Łódź; "600 100" finds by phone; a postcode finds by postcode.
-4. Filters: every select changes the list at once; the badge count is correct.
+4. Filters: every select and checkbox changes the list at once; the badge count is correct;
+   "Otwarte teraz" leaves out stations with unknown hours and the status says how many
+   were skipped ("Pominięto N … bez godzin otwarcia").
 5. "Blisko mnie": allow → flat list sorted by distance with "x,x km"; deny → clear message.
 6. Changing "Promień" updates the list and the circle on the map.
 7. Phone: "Mapa" shows a map that fills the space below the header with no grey area; "Lista"

@@ -84,11 +84,14 @@
 - **Goal:** either the "open now" / "open on day" features work on real, permitted
   data, or the hours code and UI are removed for good.
 - **Riskiest assumption tested:** that a permitted opening-hours source exists at all.
-- **Exit criteria:** the decision is recorded; the app carries no dead hours UI.
+  It did: the T-0017 refinement returned hours for 201 stations (T-0019), and the user
+  chose to restore the UI now (D-019), starting this milestone early on 2026-11-26.
+- **Exit criteria:** the decision is recorded (D-019 reverses D-006); the hours filters,
+  badge and per-station hours work on the shipped data; the app carries no dead hours UI.
 
 **Tickets**
 
-<!-- Drafted when M2 is finished. -->
+- [x] T-0020: Restore the opening-hours UI on real data
 
 ## M4: The data stays fresh
 

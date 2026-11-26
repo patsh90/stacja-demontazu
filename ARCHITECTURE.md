@@ -20,9 +20,10 @@ The UI is Polish; code, comments and docs are English.
   permitted source is ever found — is good enough that a visitor can act without
   opening the register, **and** the site is deployed.
 
-Decided with the user on 2026-10-14. Opening hours cannot currently be sourced
-legally, so the hours features are hidden (D-006); the register is therefore not yet
-fully replaced, and that is expected to be the last thing to fall into place.
+Decided with the user on 2026-10-14 (D-006) and revised on 2026-11-26 (D-019): opening
+hours now come from the permitted-source refinement (T-0019) and the hours UI is
+restored, so the register is beaten for "find one nearby, know when it is open".
+Publication is still to come.
 
 ## Non-goals
 
@@ -314,3 +315,18 @@ bumps `v` and must change the pipeline, `toStation()` and that note together (T-
   overwriting them.
 - Rejected: writing manual values straight into the scraped cache (hard to tell apart);
   editing `stations.json` by hand (it is generated).
+
+### D-019 (2026-11-26): Restore the opening-hours UI on refinement-sourced hours
+- Ticket: T-0020
+- Decision: the hours features hidden by D-006 come back — the "Otwarte teraz" and
+  "Otwarte w [dzień]" filters, the open/closed badge and the per-station hours table.
+  The hours come from the external refinement hand-back (`final.json` → manual contacts,
+  T-0019), whose brief (`export_agent/README.md`) permitted only CEIDG, REGON, OSM and
+  the firms' own websites.
+- Why: 201 of 662 stations now carry real hours from permitted sources, so the UI no
+  longer shows controls that match nothing; the user reviewed the hand-back and chose
+  to restore the UI now.
+- Rejected: waiting until every station has hours (the data serves visitors now);
+  sourcing hours from forbidden directories (unchanged); per-entry provenance marks in
+  the data (the data contract has no field for it; the hand-back is trusted as manual).
+- Replaces: D-006 (the hiding is lifted; its never-invent-data rule stands).
